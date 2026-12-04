@@ -8,5 +8,3 @@ coverage
 !.env.example
 *.tsbuildinfo
 .DS_Store
-test-results
-playwright-report
