@@ -6,7 +6,11 @@ import { can, currentRoles, tenantIdBySlug, withContext, type Permission, type R
 import { getAuth } from "./auth";
 
 /** The verified session for this request, or null. Cached per request. */
-export const getSession = cache(async () => getAuth().api.getSession({ headers: await headers() }));
+export const getSession = cache(async () => {
+  // Read request headers first: this marks the route dynamic, so builds never construct auth.
+  const h = await headers();
+  return getAuth().api.getSession({ headers: h });
+});
 
 /** Signed-in user or redirect to sign-in (coming back to `next` afterwards). */
 export async function requireUser(next: string) {
