@@ -21,6 +21,8 @@ export const person = pgTable(
     lifecycleStage: lifecycleStage("lifecycle_stage").notNull().default("lead"),
     homeLocationId: uuid("home_location_id").references(() => location.id),
     customFields: jsonb("custom_fields").$type<Record<string, unknown>>().notNull().default({}),
+    /** Set when the gym erased this person's personal data (row kept for billing history). */
+    erasedAt: timestamp("erased_at", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [index().on(t.tenantId, t.lifecycleStage), index().on(t.tenantId, t.email), unique().on(t.tenantId, t.userId), ...tenantPolicies("person", { select: or(hasRole(STAFF), mine("id")), insert: hasRole(OFFICE), update: hasRole(OFFICE), delete: hasRole(MANAGERS) })],
@@ -68,4 +70,25 @@ export const householdMember = pgTable(
     ...timestamps,
   },
   (t) => [index().on(t.householdId), ...tenantPolicies("household_member", { select: or(hasRole(STAFF), sql.raw("household_id in (select unnest(app_my_household_ids()))")), insert: hasRole(OFFICE), update: hasRole(OFFICE), delete: hasRole(OFFICE) })],
+).enableRLS();
+
+/**
+ * Sensitive details, kept apart from `person` and encrypted in the app before
+ * they reach Postgres (see src/crypto.ts and src/sensitive.ts). The database,
+ * its backups and the audit log only ever hold ciphertext. Columns ending in
+ * _enc are redacted in the audit log.
+ * Coaches can read (they need injuries and who to call); the member and their
+ * household adults can read and edit their own.
+ */
+export const personSensitive = pgTable(
+  "person_sensitive",
+  {
+    id: id(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenant.id),
+    personId: uuid("person_id").notNull().references(() => person.id, { onDelete: "cascade" }),
+    medicalNotesEnc: text("medical_notes_enc"),
+    emergencyContactsEnc: text("emergency_contacts_enc"),
+    ...timestamps,
+  },
+  (t) => [unique().on(t.personId), index().on(t.tenantId), ...tenantPolicies("person_sensitive", { select: or(hasRole(STAFF), mine("person_id")), insert: or(hasRole(OFFICE), mine("person_id")), update: or(hasRole(OFFICE), mine("person_id")), delete: hasRole(MANAGERS) })],
 ).enableRLS();

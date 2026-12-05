@@ -23,6 +23,7 @@ export const permissions = {
   "member.invite": ["owner", "admin", "front_desk"],
   "roles.manage": ["owner", "admin"],
   "audit.view": ["owner", "admin"],
+  "privacy.manage": ["owner", "admin"],
   "self.book": ["owner", "admin", "front_desk", "coach", "member"],
 } as const satisfies Record<string, readonly Role[]>;
 
