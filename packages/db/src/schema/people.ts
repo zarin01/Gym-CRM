@@ -1,5 +1,6 @@
-import { date, index, jsonb, pgEnum, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { id, tenantIsolation, timestamps } from "./_shared.ts";
+import { sql } from "drizzle-orm";
+import { date, index, jsonb, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { MANAGERS, OFFICE, STAFF, hasRole, id, mine, or, tenantPolicies, timestamps } from "./_shared.ts";
 import { location, tenant } from "./tenancy.ts";
 import { user } from "./auth.ts";
 
@@ -22,7 +23,7 @@ export const person = pgTable(
     customFields: jsonb("custom_fields").$type<Record<string, unknown>>().notNull().default({}),
     ...timestamps,
   },
-  (t) => [index().on(t.tenantId, t.lifecycleStage), index().on(t.tenantId, t.email), tenantIsolation("person")],
+  (t) => [index().on(t.tenantId, t.lifecycleStage), index().on(t.tenantId, t.email), unique().on(t.tenantId, t.userId), ...tenantPolicies("person", { select: or(hasRole(STAFF), mine("id")), insert: hasRole(OFFICE), update: hasRole(OFFICE), delete: hasRole(MANAGERS) })],
 ).enableRLS();
 
 /** Every stage change, timestamped. Powers the lead funnel report. */
@@ -37,7 +38,7 @@ export const personStageEvent = pgTable(
     source: text("source"),
     at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index().on(t.tenantId, t.at), tenantIsolation("person_stage_event")],
+  (t) => [index().on(t.tenantId, t.at), ...tenantPolicies("person_stage_event", { select: hasRole(OFFICE), insert: hasRole(OFFICE) })],
 ).enableRLS();
 
 /** Family billing: one payer, many members. */
@@ -51,7 +52,7 @@ export const household = pgTable(
     stripeCustomerId: text("stripe_customer_id"),
     ...timestamps,
   },
-  (t) => [index().on(t.tenantId), tenantIsolation("household")],
+  (t) => [index().on(t.tenantId), ...tenantPolicies("household", { select: or(hasRole(STAFF), sql.raw("id in (select unnest(app_my_household_ids()))")), insert: hasRole(OFFICE), update: hasRole(OFFICE), delete: hasRole(MANAGERS) })],
 ).enableRLS();
 
 export const householdRelation = pgEnum("household_relation", ["self", "spouse", "child", "other"]);
@@ -66,5 +67,5 @@ export const householdMember = pgTable(
     relation: householdRelation("relation").notNull(),
     ...timestamps,
   },
-  (t) => [index().on(t.householdId), tenantIsolation("household_member")],
+  (t) => [index().on(t.householdId), ...tenantPolicies("household_member", { select: or(hasRole(STAFF), sql.raw("household_id in (select unnest(app_my_household_ids()))")), insert: hasRole(OFFICE), update: hasRole(OFFICE), delete: hasRole(OFFICE) })],
 ).enableRLS();

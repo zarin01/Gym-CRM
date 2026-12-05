@@ -24,6 +24,7 @@ jobs:
     env:
       DATABASE_OWNER_URL: postgres://gymcrm_owner:ci-owner@localhost:5432/gymcrm
       DATABASE_URL: postgres://gymcrm_app:change-me@localhost:5432/gymcrm
+      BETTER_AUTH_URL: http://localhost:3100
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -34,11 +35,18 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: Audit dependencies
         run: pnpm audit --audit-level moderate
+      - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm build
       - name: Create app role and migrate
         run: |
           psql "$DATABASE_OWNER_URL" -f packages/db/sql/00_roles.sql
           pnpm db:migrate
-      - name: Tenant isolation (RLS) tests
+      - name: Database tests (tenant isolation, roles, invites)
         run: pnpm --filter @gym/db test
+      - name: Install Playwright browser
+        run: pnpm --filter @gym/web exec playwright install --with-deps chromium
+      - name: End-to-end tests (sign-up, gym setup, invites)
+        run: |
+          export BETTER_AUTH_SECRET="$(openssl rand -base64 32)"
+          pnpm e2e

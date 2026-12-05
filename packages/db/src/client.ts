@@ -20,15 +20,24 @@ export function getDb(): Db {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+export type Context = {
+  /** Gym being accessed. Omit for cross-gym calls like "list my gyms". */
+  tenantId?: string;
+  /** Signed-in login, from the verified session. Never from request input. */
+  userId: string;
+};
+
 /**
- * The only way app code should touch tenant data. Opens a transaction and sets
- * app.tenant_id for it (set_config(..., true) is transaction-local, so it can't
- * leak to the next request on a pooled connection). RLS then filters every query.
+ * The only way app code should touch data. Opens a transaction and sets
+ * app.tenant_id / app.user_id for it (set_config(..., true) is transaction-local,
+ * so nothing leaks to the next request on a pooled connection). Postgres then
+ * applies the tenant check and role rules on every query.
  */
-export async function withTenant<T>(tenantId: string, fn: (tx: Tx) => Promise<T>, db: Db = getDb()): Promise<T> {
-  if (!UUID_RE.test(tenantId)) throw new Error("withTenant: tenantId must be a UUID");
+export async function withContext<T>(ctx: Context, fn: (tx: Tx) => Promise<T>, db: Db = getDb()): Promise<T> {
+  if (ctx.tenantId !== undefined && !UUID_RE.test(ctx.tenantId)) throw new Error("withContext: tenantId must be a UUID");
+  if (!ctx.userId) throw new Error("withContext: userId is required");
   return db.transaction(async (tx) => {
-    await tx.execute(sql`select set_config('app.tenant_id', ${tenantId}, true)`);
+    await tx.execute(sql`select set_config('app.tenant_id', ${ctx.tenantId ?? ""}, true), set_config('app.user_id', ${ctx.userId}, true)`);
     return fn(tx);
   });
 }

@@ -1,5 +1,5 @@
 import { boolean, index, integer, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
-import { id, tenantIsolation, timestamps } from "./_shared.ts";
+import { OFFICE, STAFF, configPolicies, hasRole, id, mine, or, tenantPolicies, timestamps } from "./_shared.ts";
 import { discipline, location, tenant } from "./tenancy.ts";
 import { program } from "./billing.ts";
 import { person } from "./people.ts";
@@ -17,7 +17,7 @@ export const classType = pgTable(
     trialAllowed: boolean("trial_allowed").notNull().default(true),
     ...timestamps,
   },
-  (t) => [index().on(t.tenantId), tenantIsolation("class_type")],
+  (t) => [index().on(t.tenantId), ...configPolicies("class_type")],
 ).enableRLS();
 
 export const sessionStatus = pgEnum("session_status", ["scheduled", "cancelled", "completed"]);
@@ -35,7 +35,7 @@ export const classSession = pgTable(
     isPublic: boolean("is_public").notNull().default(true),
     ...timestamps,
   },
-  (t) => [index().on(t.tenantId, t.startsAt), tenantIsolation("class_session")],
+  (t) => [index().on(t.tenantId, t.startsAt), ...configPolicies("class_session", OFFICE)],
 ).enableRLS();
 
 export const bookingStatus = pgEnum("booking_status", ["booked", "waitlisted", "cancelled", "no_show", "attended"]);
@@ -51,7 +51,7 @@ export const booking = pgTable(
     isTrial: boolean("is_trial").notNull().default(false),
     ...timestamps,
   },
-  (t) => [unique().on(t.sessionId, t.personId), index().on(t.tenantId, t.status), tenantIsolation("booking")],
+  (t) => [unique().on(t.sessionId, t.personId), index().on(t.tenantId, t.status), ...tenantPolicies("booking", { select: or(hasRole(STAFF), mine("person_id")), insert: or(hasRole(STAFF), mine("person_id")), update: or(hasRole(STAFF), mine("person_id")), delete: hasRole(OFFICE) })],
 ).enableRLS();
 
 export const checkInMethod = pgEnum("check_in_method", ["kiosk", "qr", "coach", "app"]);
@@ -68,5 +68,5 @@ export const attendance = pgTable(
     method: checkInMethod("method").notNull(),
     ...timestamps,
   },
-  (t) => [unique().on(t.sessionId, t.personId), index().on(t.tenantId, t.personId), tenantIsolation("attendance")],
+  (t) => [unique().on(t.sessionId, t.personId), index().on(t.tenantId, t.personId), ...tenantPolicies("attendance", { select: or(hasRole(STAFF), mine("person_id")), insert: or(hasRole(STAFF), mine("person_id")), update: hasRole(OFFICE), delete: hasRole(OFFICE) })],
 ).enableRLS();

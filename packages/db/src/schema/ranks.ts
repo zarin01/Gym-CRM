@@ -1,5 +1,5 @@
 import { type AnyPgColumn, boolean, date, index, integer, pgEnum, pgTable, text, uuid } from "drizzle-orm/pg-core";
-import { id, tenantIsolation, timestamps } from "./_shared.ts";
+import { MANAGERS, STAFF, configPolicies, hasRole, id, mine, or, tenantPolicies, timestamps } from "./_shared.ts";
 import { discipline, tenant } from "./tenancy.ts";
 import { program } from "./billing.ts";
 import { person } from "./people.ts";
@@ -19,7 +19,7 @@ export const rankTrack = pgTable(
     presetSource: text("preset_source"),
     ...timestamps,
   },
-  (t) => [index().on(t.tenantId), tenantIsolation("rank_track")],
+  (t) => [index().on(t.tenantId), ...configPolicies("rank_track")],
 ).enableRLS();
 
 /** Main levels have no parent; stripes, tips and degrees are child ranks. */
@@ -35,7 +35,7 @@ export const rank = pgTable(
     color: text("color"),
     ...timestamps,
   },
-  (t) => [index().on(t.trackId, t.order), tenantIsolation("rank")],
+  (t) => [index().on(t.trackId, t.order), ...configPolicies("rank")],
 ).enableRLS();
 
 export const requirementType = pgEnum("requirement_type", [
@@ -59,7 +59,7 @@ export const rankRequirement = pgTable(
     isHard: boolean("is_hard").notNull().default(true),
     ...timestamps,
   },
-  (t) => [index().on(t.rankId), tenantIsolation("rank_requirement")],
+  (t) => [index().on(t.rankId), ...configPolicies("rank_requirement")],
 ).enableRLS();
 
 export const memberRank = pgTable(
@@ -73,7 +73,7 @@ export const memberRank = pgTable(
     sinceDate: date("since_date").notNull(),
     ...timestamps,
   },
-  (t) => [index().on(t.personId), tenantIsolation("member_rank")],
+  (t) => [index().on(t.personId), ...tenantPolicies("member_rank", { select: or(hasRole(STAFF), mine("person_id")), insert: hasRole(["owner", "admin", "coach"]), update: hasRole(["owner", "admin", "coach"]), delete: hasRole(MANAGERS) })],
 ).enableRLS();
 
 /** Append-only. Corrections are new rows. */
@@ -90,5 +90,5 @@ export const promotionEvent = pgTable(
     notes: text("notes"),
     ...timestamps,
   },
-  (t) => [index().on(t.personId), tenantIsolation("promotion_event")],
+  (t) => [index().on(t.personId), ...tenantPolicies("promotion_event", { select: or(hasRole(STAFF), mine("person_id")), insert: hasRole(["owner", "admin", "coach"]), delete: hasRole(MANAGERS) })],
 ).enableRLS();

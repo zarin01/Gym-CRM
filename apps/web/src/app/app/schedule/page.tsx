@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useMember, useProfile } from "@/components/member/state";
+import { useMember } from "@/components/member/state";
 import { Card } from "@/components/member/ui";
 import { classes, household, type ClassItem } from "@/mock/data";
 
@@ -44,7 +44,6 @@ export default function SchedulePage() {
 
 function ClassRow({ c }: { c: ClassItem }) {
   const { isBooked, toggleBooking, profileId } = useMember();
-  const profile = useProfile();
   const booked = isBooked(c.id);
   const spots = c.capacity - c.booked - (booked ? 1 : 0);
   const full = spots <= 0 && !booked;

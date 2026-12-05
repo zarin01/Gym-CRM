@@ -1,24 +1,48 @@
 import "server-only";
+import { cache } from "react";
 import { headers } from "next/headers";
-import { tenantIdBySlug, userRoles, withTenant, type StaffRole, type Tx } from "@gym/db";
+import { notFound, redirect } from "next/navigation";
+import { can, currentRoles, tenantIdBySlug, withContext, type Permission, type Role, type Tx } from "@gym/db";
 import { getAuth } from "./auth";
 
-export class AccessDenied extends Error {}
+/** The verified session for this request, or null. Cached per request. */
+export const getSession = cache(async () => getAuth().api.getSession({ headers: await headers() }));
+
+/** Signed-in user or redirect to sign-in (coming back to `next` afterwards). */
+export async function requireUser(next: string) {
+  const session = await getSession();
+  if (!session) redirect(`/sign-in?next=${encodeURIComponent(next)}`);
+  return session.user;
+}
+
+export type GymCtx = { tenantId: string; slug: string; userId: string; roles: Role[] };
 
 /**
- * Resolves who is calling and which gym, then runs fn inside that gym's RLS context.
- * Every server action and route that touches gym data should go through this.
+ * Resolves the gym and the caller's roles (read from the database, never from
+ * the request). 404s if the gym doesn't exist or the caller has no role there,
+ * so gym slugs can't be probed.
  */
-export async function asTenantUser<T>(
-  slug: string,
-  allowed: StaffRole[],
-  fn: (ctx: { tx: Tx; tenantId: string; userId: string; roles: StaffRole[] }) => Promise<T>,
-): Promise<T> {
-  const session = await getAuth().api.getSession({ headers: await headers() });
-  if (!session) throw new AccessDenied("Not signed in");
+export const gymContext = cache(async (slug: string): Promise<GymCtx> => {
+  const user = await requireUser(`/g/${slug}`);
   const tenantId = await tenantIdBySlug(slug);
-  if (!tenantId) throw new AccessDenied("Unknown gym");
-  const roles = (await userRoles(session.user.id, tenantId)).map((r) => r.role);
-  if (!roles.some((r) => allowed.includes(r))) throw new AccessDenied("No access to this gym");
-  return withTenant(tenantId, (tx) => fn({ tx, tenantId, userId: session.user.id, roles }));
+  if (!tenantId) notFound();
+  const roles = await withContext({ tenantId, userId: user.id }, currentRoles);
+  if (roles.length === 0) notFound();
+  return { tenantId, slug, userId: user.id, roles };
+});
+
+export class Forbidden extends Error {}
+
+/**
+ * Run fn inside the gym's database context after an app-level permission check.
+ * Postgres RLS re-checks every row underneath.
+ */
+export async function asGym<T>(slug: string, permission: Permission, fn: (tx: Tx, ctx: GymCtx) => Promise<T>): Promise<T> {
+  const ctx = await gymContext(slug);
+  if (!can(ctx.roles, permission)) throw new Forbidden(permission);
+  return withContext({ tenantId: ctx.tenantId, userId: ctx.userId }, (tx) => fn(tx, ctx));
+}
+
+export function appUrl() {
+  return process.env.APP_URL ?? process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
 }

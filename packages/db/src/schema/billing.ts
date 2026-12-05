@@ -1,5 +1,5 @@
 import { date, index, integer, pgEnum, pgTable, text, uuid } from "drizzle-orm/pg-core";
-import { id, tenantIsolation, timestamps } from "./_shared.ts";
+import { MANAGERS, OFFICE, configPolicies, hasRole, id, mine, or, tenantPolicies, timestamps } from "./_shared.ts";
 import { discipline, location, tenant } from "./tenancy.ts";
 import { household, person } from "./people.ts";
 
@@ -17,7 +17,7 @@ export const program = pgTable(
     ageGroup: ageGroup("age_group").notNull().default("adults"),
     ...timestamps,
   },
-  (t) => [index().on(t.tenantId), tenantIsolation("program")],
+  (t) => [index().on(t.tenantId), ...configPolicies("program")],
 ).enableRLS();
 
 export const planType = pgEnum("plan_type", ["recurring", "punch_card", "drop_in", "private"]);
@@ -38,7 +38,7 @@ export const membershipPlan = pgTable(
     stripePriceId: text("stripe_price_id"),
     ...timestamps,
   },
-  (t) => [index().on(t.tenantId), tenantIsolation("membership_plan")],
+  (t) => [index().on(t.tenantId), ...configPolicies("membership_plan")],
 ).enableRLS();
 
 export const membershipStatus = pgEnum("membership_status", ["active", "on_hold", "pending_cancel", "cancelled"]);
@@ -57,5 +57,5 @@ export const membership = pgTable(
     stripeSubscriptionId: text("stripe_subscription_id"),
     ...timestamps,
   },
-  (t) => [index().on(t.tenantId, t.status), index().on(t.personId), tenantIsolation("membership")],
+  (t) => [index().on(t.tenantId, t.status), index().on(t.personId), ...tenantPolicies("membership", { select: or(hasRole(OFFICE), mine("person_id")), insert: hasRole(OFFICE), update: hasRole(OFFICE), delete: hasRole(MANAGERS) })],
 ).enableRLS();

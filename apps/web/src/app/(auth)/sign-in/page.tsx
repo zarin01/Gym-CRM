@@ -1,0 +1,19 @@
+import Link from "next/link";
+import { AuthCard, AuthForm, Field } from "@/components/auth/form";
+import { safeNext } from "@/lib/safe-next";
+import { signIn } from "../actions";
+
+export const metadata = { title: "Sign in" };
+
+export default async function SignInPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
+  const next = safeNext((await searchParams).next);
+  return (
+    <AuthCard title="Welcome back" subtitle="Sign in to your gym." footer={<>New here? <Link href={`/sign-up?next=${encodeURIComponent(next)}`} className="font-medium text-zinc-900 underline">Create an account</Link></>}>
+      <AuthForm action={signIn} submit="Sign in">
+        <input type="hidden" name="next" value={next} />
+        <Field label="Email" name="email" type="email" autoComplete="email" required />
+        <Field label="Password" name="password" type="password" autoComplete="current-password" required />
+      </AuthForm>
+    </AuthCard>
+  );
+}

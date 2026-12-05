@@ -1,7 +1,8 @@
 import { sql } from "drizzle-orm";
-import { pgEnum, pgPolicy, pgTable, text, unique, uuid, index } from "drizzle-orm/pg-core";
-import { appRole, currentTenant, id, tenantIsolation, timestamps } from "./_shared.ts";
+import { type AnyPgColumn, index, pgEnum, pgPolicy, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { MANAGERS, OFFICE, appRole, configPolicies, hasRole, id, tenantPolicies, timestamps } from "./_shared.ts";
 import { user } from "./auth.ts";
+import { person } from "./people.ts";
 
 export const tenant = pgTable(
   "tenant",
@@ -15,8 +16,15 @@ export const tenant = pgTable(
     ...timestamps,
   },
   () => [
-    // A tenant can only see its own tenant row.
-    pgPolicy("tenant_self", { for: "select", to: appRole, using: sql`id = ${currentTenant}` }),
+    // Visible only to people who belong to this gym; only owners edit it.
+    // New gyms are created through app_create_tenant() (migration 0000).
+    pgPolicy("tenant_select", { for: "select", to: appRole, using: sql.raw("id = (select app_tenant()) and (select app_in_tenant())") }),
+    pgPolicy("tenant_update", {
+      for: "update",
+      to: appRole,
+      using: sql.raw("id = (select app_tenant()) and (select app_has_role(array['owner']))"),
+      withCheck: sql.raw("id = (select app_tenant()) and (select app_has_role(array['owner']))"),
+    }),
   ],
 ).enableRLS();
 
@@ -30,10 +38,20 @@ export const location = pgTable(
     timezone: text("timezone"),
     ...timestamps,
   },
-  (t) => [index().on(t.tenantId), tenantIsolation("location")],
+  (t) => [index().on(t.tenantId), ...configPolicies("location")],
 ).enableRLS();
 
-export const roleEnum = pgEnum("staff_role", ["owner", "manager", "front_desk", "coach", "member"]);
+/**
+ * Roles a login holds at a gym. "Parent" is not a role: a member who is an adult
+ * in a household automatically gets access to the kids in it.
+ */
+export const roleEnum = pgEnum("gym_role", ["owner", "admin", "front_desk", "coach", "member"]);
+export type InviteRole = (typeof roleEnum.enumValues)[number];
+
+/** Managers can grant roles, but only an owner can grant or remove the owner role. */
+const roleGrant = sql.raw(
+  "(select app_has_role(array['owner','admin'])) and (role <> 'owner' or (select app_has_role(array['owner'])))",
+);
 
 /** Links a login (auth user) to a gym with a role. One login can hold roles at many gyms. */
 export const roleAssignment = pgTable(
@@ -47,9 +65,48 @@ export const roleAssignment = pgTable(
     ...timestamps,
   },
   (t) => [
-    unique().on(t.tenantId, t.userId, t.locationId, t.role),
+    unique().on(t.tenantId, t.userId, t.role).nullsNotDistinct(),
     index().on(t.userId),
-    tenantIsolation("role_assignment"),
+    ...tenantPolicies("role_assignment", {
+      select: sql.raw("(select app_has_role(array['owner','admin'])) or user_id = (select app_user())"),
+      insert: roleGrant,
+      update: roleGrant,
+      delete: roleGrant,
+    }),
+  ],
+).enableRLS();
+
+/** Front desk may invite members; staff invites need a manager; owner invites need an owner. */
+const inviteGrant = sql.raw(
+  "(role = 'member' and (select app_has_role(array['owner','admin','front_desk']))) or " +
+    "((select app_has_role(array['owner','admin'])) and (role <> 'owner' or (select app_has_role(array['owner']))))",
+);
+
+/**
+ * A one-time link to join a gym with a role. Only a SHA-256 hash of the token is
+ * stored, so a database leak doesn't leak usable invite links. Accepted through
+ * app_accept_invite(), which also checks the signed-in email matches.
+ */
+export const invite = pgTable(
+  "invite",
+  {
+    id: id(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenant.id),
+    email: text("email").notNull(),
+    role: roleEnum("role").notNull(),
+    /** Optional: link the new login to an existing person (e.g. a member added at the desk). */
+    personId: uuid("person_id").references((): AnyPgColumn => person.id, { onDelete: "set null" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    invitedByUserId: text("invited_by_user_id").references(() => user.id, { onDelete: "set null" }),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    acceptedAt: timestamp("accepted_at", { withTimezone: true }),
+    acceptedByUserId: text("accepted_by_user_id").references(() => user.id, { onDelete: "set null" }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index().on(t.tenantId),
+    ...tenantPolicies("invite", { select: hasRole(OFFICE), insert: inviteGrant, update: inviteGrant, delete: hasRole(MANAGERS) }),
   ],
 ).enableRLS();
 
@@ -65,5 +122,5 @@ export const discipline = pgTable(
     family: disciplineFamily("family").notNull(),
     ...timestamps,
   },
-  (t) => [index().on(t.tenantId), tenantIsolation("discipline")],
+  (t) => [index().on(t.tenantId), ...configPolicies("discipline")],
 ).enableRLS();

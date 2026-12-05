@@ -1,5 +1,5 @@
 CREATE TYPE "public"."discipline_family" AS ENUM('striking', 'grappling', 'mma', 'movement');--> statement-breakpoint
-CREATE TYPE "public"."staff_role" AS ENUM('owner', 'manager', 'front_desk', 'coach', 'member');--> statement-breakpoint
+CREATE TYPE "public"."gym_role" AS ENUM('owner', 'admin', 'front_desk', 'coach', 'member');--> statement-breakpoint
 CREATE TYPE "public"."household_relation" AS ENUM('self', 'spouse', 'child', 'other');--> statement-breakpoint
 CREATE TYPE "public"."lifecycle_stage" AS ENUM('lead', 'trial', 'member', 'former');--> statement-breakpoint
 CREATE TYPE "public"."age_group" AS ENUM('kids', 'teens', 'adults', 'all');--> statement-breakpoint
@@ -69,6 +69,24 @@ CREATE TABLE "discipline" (
 );
 --> statement-breakpoint
 ALTER TABLE "discipline" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
+CREATE TABLE "invite" (
+	"id" uuid PRIMARY KEY NOT NULL,
+	"tenant_id" uuid NOT NULL,
+	"email" text NOT NULL,
+	"role" "gym_role" NOT NULL,
+	"person_id" uuid,
+	"token_hash" text NOT NULL,
+	"invited_by_user_id" text,
+	"expires_at" timestamp with time zone NOT NULL,
+	"accepted_at" timestamp with time zone,
+	"accepted_by_user_id" text,
+	"revoked_at" timestamp with time zone,
+	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "invite_token_hash_unique" UNIQUE("token_hash")
+);
+--> statement-breakpoint
+ALTER TABLE "invite" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 CREATE TABLE "location" (
 	"id" uuid PRIMARY KEY NOT NULL,
 	"tenant_id" uuid NOT NULL,
@@ -85,10 +103,10 @@ CREATE TABLE "role_assignment" (
 	"tenant_id" uuid NOT NULL,
 	"user_id" text NOT NULL,
 	"location_id" uuid,
-	"role" "staff_role" NOT NULL,
+	"role" "gym_role" NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "role_assignment_tenant_id_user_id_location_id_role_unique" UNIQUE("tenant_id","user_id","location_id","role")
+	CONSTRAINT "role_assignment_tenant_id_user_id_role_unique" UNIQUE NULLS NOT DISTINCT("tenant_id","user_id","role")
 );
 --> statement-breakpoint
 ALTER TABLE "role_assignment" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -140,7 +158,8 @@ CREATE TABLE "person" (
 	"home_location_id" uuid,
 	"custom_fields" jsonb DEFAULT '{}'::jsonb NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
+	CONSTRAINT "person_tenant_id_user_id_unique" UNIQUE("tenant_id","user_id")
 );
 --> statement-breakpoint
 ALTER TABLE "person" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -318,6 +337,10 @@ ALTER TABLE "rank_track" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
 ALTER TABLE "account" ADD CONSTRAINT "account_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "session" ADD CONSTRAINT "session_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "discipline" ADD CONSTRAINT "discipline_tenant_id_tenant_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenant"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "invite" ADD CONSTRAINT "invite_tenant_id_tenant_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenant"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "invite" ADD CONSTRAINT "invite_person_id_person_id_fk" FOREIGN KEY ("person_id") REFERENCES "public"."person"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "invite" ADD CONSTRAINT "invite_invited_by_user_id_user_id_fk" FOREIGN KEY ("invited_by_user_id") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
+ALTER TABLE "invite" ADD CONSTRAINT "invite_accepted_by_user_id_user_id_fk" FOREIGN KEY ("accepted_by_user_id") REFERENCES "public"."user"("id") ON DELETE set null ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "location" ADD CONSTRAINT "location_tenant_id_tenant_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenant"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "role_assignment" ADD CONSTRAINT "role_assignment_tenant_id_tenant_id_fk" FOREIGN KEY ("tenant_id") REFERENCES "public"."tenant"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "role_assignment" ADD CONSTRAINT "role_assignment_user_id_user_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."user"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
@@ -370,6 +393,7 @@ ALTER TABLE "rank_track" ADD CONSTRAINT "rank_track_tenant_id_tenant_id_fk" FORE
 ALTER TABLE "rank_track" ADD CONSTRAINT "rank_track_discipline_id_discipline_id_fk" FOREIGN KEY ("discipline_id") REFERENCES "public"."discipline"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 ALTER TABLE "rank_track" ADD CONSTRAINT "rank_track_program_id_program_id_fk" FOREIGN KEY ("program_id") REFERENCES "public"."program"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "discipline_tenant_id_index" ON "discipline" USING btree ("tenant_id");--> statement-breakpoint
+CREATE INDEX "invite_tenant_id_index" ON "invite" USING btree ("tenant_id");--> statement-breakpoint
 CREATE INDEX "location_tenant_id_index" ON "location" USING btree ("tenant_id");--> statement-breakpoint
 CREATE INDEX "role_assignment_user_id_index" ON "role_assignment" USING btree ("user_id");--> statement-breakpoint
 CREATE INDEX "household_tenant_id_index" ON "household" USING btree ("tenant_id");--> statement-breakpoint
@@ -390,23 +414,102 @@ CREATE INDEX "promotion_event_person_id_index" ON "promotion_event" USING btree 
 CREATE INDEX "rank_track_id_order_index" ON "rank" USING btree ("track_id","order");--> statement-breakpoint
 CREATE INDEX "rank_requirement_rank_id_index" ON "rank_requirement" USING btree ("rank_id");--> statement-breakpoint
 CREATE INDEX "rank_track_tenant_id_index" ON "rank_track" USING btree ("tenant_id");--> statement-breakpoint
-CREATE POLICY "discipline_tenant_isolation" ON "discipline" AS PERMISSIVE FOR ALL TO "gymcrm_app" USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "location_tenant_isolation" ON "location" AS PERMISSIVE FOR ALL TO "gymcrm_app" USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "role_assignment_tenant_isolation" ON "role_assignment" AS PERMISSIVE FOR ALL TO "gymcrm_app" USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "tenant_self" ON "tenant" AS PERMISSIVE FOR SELECT TO "gymcrm_app" USING (id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "household_tenant_isolation" ON "household" AS PERMISSIVE FOR ALL TO "gymcrm_app" USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "household_member_tenant_isolation" ON "household_member" AS PERMISSIVE FOR ALL TO "gymcrm_app" USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "person_tenant_isolation" ON "person" AS PERMISSIVE FOR ALL TO "gymcrm_app" USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "person_stage_event_tenant_isolation" ON "person_stage_event" AS PERMISSIVE FOR ALL TO "gymcrm_app" USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "membership_tenant_isolation" ON "membership" AS PERMISSIVE FOR ALL TO "gymcrm_app" USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "membership_plan_tenant_isolation" ON "membership_plan" AS PERMISSIVE FOR ALL TO "gymcrm_app" USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "program_tenant_isolation" ON "program" AS PERMISSIVE FOR ALL TO "gymcrm_app" USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "attendance_tenant_isolation" ON "attendance" AS PERMISSIVE FOR ALL TO "gymcrm_app" USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "booking_tenant_isolation" ON "booking" AS PERMISSIVE FOR ALL TO "gymcrm_app" USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "class_session_tenant_isolation" ON "class_session" AS PERMISSIVE FOR ALL TO "gymcrm_app" USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "class_type_tenant_isolation" ON "class_type" AS PERMISSIVE FOR ALL TO "gymcrm_app" USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "member_rank_tenant_isolation" ON "member_rank" AS PERMISSIVE FOR ALL TO "gymcrm_app" USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "promotion_event_tenant_isolation" ON "promotion_event" AS PERMISSIVE FOR ALL TO "gymcrm_app" USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "rank_tenant_isolation" ON "rank" AS PERMISSIVE FOR ALL TO "gymcrm_app" USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "rank_requirement_tenant_isolation" ON "rank_requirement" AS PERMISSIVE FOR ALL TO "gymcrm_app" USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);--> statement-breakpoint
-CREATE POLICY "rank_track_tenant_isolation" ON "rank_track" AS PERMISSIVE FOR ALL TO "gymcrm_app" USING (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid) WITH CHECK (tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid);
+CREATE POLICY "discipline_tenant" ON "discipline" AS RESTRICTIVE FOR ALL TO "gymcrm_app" USING (tenant_id = (select app_tenant())) WITH CHECK (tenant_id = (select app_tenant()));--> statement-breakpoint
+CREATE POLICY "discipline_select" ON "discipline" AS PERMISSIVE FOR SELECT TO "gymcrm_app" USING ((select app_in_tenant()));--> statement-breakpoint
+CREATE POLICY "discipline_insert" ON "discipline" AS PERMISSIVE FOR INSERT TO "gymcrm_app" WITH CHECK ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "discipline_update" ON "discipline" AS PERMISSIVE FOR UPDATE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin']))) WITH CHECK ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "discipline_delete" ON "discipline" AS PERMISSIVE FOR DELETE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "invite_tenant" ON "invite" AS RESTRICTIVE FOR ALL TO "gymcrm_app" USING (tenant_id = (select app_tenant())) WITH CHECK (tenant_id = (select app_tenant()));--> statement-breakpoint
+CREATE POLICY "invite_select" ON "invite" AS PERMISSIVE FOR SELECT TO "gymcrm_app" USING ((select app_has_role(array['owner','admin','front_desk'])));--> statement-breakpoint
+CREATE POLICY "invite_insert" ON "invite" AS PERMISSIVE FOR INSERT TO "gymcrm_app" WITH CHECK ((role = 'member' and (select app_has_role(array['owner','admin','front_desk']))) or ((select app_has_role(array['owner','admin'])) and (role <> 'owner' or (select app_has_role(array['owner'])))));--> statement-breakpoint
+CREATE POLICY "invite_update" ON "invite" AS PERMISSIVE FOR UPDATE TO "gymcrm_app" USING ((role = 'member' and (select app_has_role(array['owner','admin','front_desk']))) or ((select app_has_role(array['owner','admin'])) and (role <> 'owner' or (select app_has_role(array['owner']))))) WITH CHECK ((role = 'member' and (select app_has_role(array['owner','admin','front_desk']))) or ((select app_has_role(array['owner','admin'])) and (role <> 'owner' or (select app_has_role(array['owner'])))));--> statement-breakpoint
+CREATE POLICY "invite_delete" ON "invite" AS PERMISSIVE FOR DELETE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "location_tenant" ON "location" AS RESTRICTIVE FOR ALL TO "gymcrm_app" USING (tenant_id = (select app_tenant())) WITH CHECK (tenant_id = (select app_tenant()));--> statement-breakpoint
+CREATE POLICY "location_select" ON "location" AS PERMISSIVE FOR SELECT TO "gymcrm_app" USING ((select app_in_tenant()));--> statement-breakpoint
+CREATE POLICY "location_insert" ON "location" AS PERMISSIVE FOR INSERT TO "gymcrm_app" WITH CHECK ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "location_update" ON "location" AS PERMISSIVE FOR UPDATE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin']))) WITH CHECK ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "location_delete" ON "location" AS PERMISSIVE FOR DELETE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "role_assignment_tenant" ON "role_assignment" AS RESTRICTIVE FOR ALL TO "gymcrm_app" USING (tenant_id = (select app_tenant())) WITH CHECK (tenant_id = (select app_tenant()));--> statement-breakpoint
+CREATE POLICY "role_assignment_select" ON "role_assignment" AS PERMISSIVE FOR SELECT TO "gymcrm_app" USING ((select app_has_role(array['owner','admin'])) or user_id = (select app_user()));--> statement-breakpoint
+CREATE POLICY "role_assignment_insert" ON "role_assignment" AS PERMISSIVE FOR INSERT TO "gymcrm_app" WITH CHECK ((select app_has_role(array['owner','admin'])) and (role <> 'owner' or (select app_has_role(array['owner']))));--> statement-breakpoint
+CREATE POLICY "role_assignment_update" ON "role_assignment" AS PERMISSIVE FOR UPDATE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin'])) and (role <> 'owner' or (select app_has_role(array['owner'])))) WITH CHECK ((select app_has_role(array['owner','admin'])) and (role <> 'owner' or (select app_has_role(array['owner']))));--> statement-breakpoint
+CREATE POLICY "role_assignment_delete" ON "role_assignment" AS PERMISSIVE FOR DELETE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin'])) and (role <> 'owner' or (select app_has_role(array['owner']))));--> statement-breakpoint
+CREATE POLICY "tenant_select" ON "tenant" AS PERMISSIVE FOR SELECT TO "gymcrm_app" USING (id = (select app_tenant()) and (select app_in_tenant()));--> statement-breakpoint
+CREATE POLICY "tenant_update" ON "tenant" AS PERMISSIVE FOR UPDATE TO "gymcrm_app" USING (id = (select app_tenant()) and (select app_has_role(array['owner']))) WITH CHECK (id = (select app_tenant()) and (select app_has_role(array['owner'])));--> statement-breakpoint
+CREATE POLICY "household_tenant" ON "household" AS RESTRICTIVE FOR ALL TO "gymcrm_app" USING (tenant_id = (select app_tenant())) WITH CHECK (tenant_id = (select app_tenant()));--> statement-breakpoint
+CREATE POLICY "household_select" ON "household" AS PERMISSIVE FOR SELECT TO "gymcrm_app" USING (((select app_has_role(array['owner','admin','front_desk','coach']))) or (id in (select unnest(app_my_household_ids()))));--> statement-breakpoint
+CREATE POLICY "household_insert" ON "household" AS PERMISSIVE FOR INSERT TO "gymcrm_app" WITH CHECK ((select app_has_role(array['owner','admin','front_desk'])));--> statement-breakpoint
+CREATE POLICY "household_update" ON "household" AS PERMISSIVE FOR UPDATE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin','front_desk']))) WITH CHECK ((select app_has_role(array['owner','admin','front_desk'])));--> statement-breakpoint
+CREATE POLICY "household_delete" ON "household" AS PERMISSIVE FOR DELETE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "household_member_tenant" ON "household_member" AS RESTRICTIVE FOR ALL TO "gymcrm_app" USING (tenant_id = (select app_tenant())) WITH CHECK (tenant_id = (select app_tenant()));--> statement-breakpoint
+CREATE POLICY "household_member_select" ON "household_member" AS PERMISSIVE FOR SELECT TO "gymcrm_app" USING (((select app_has_role(array['owner','admin','front_desk','coach']))) or (household_id in (select unnest(app_my_household_ids()))));--> statement-breakpoint
+CREATE POLICY "household_member_insert" ON "household_member" AS PERMISSIVE FOR INSERT TO "gymcrm_app" WITH CHECK ((select app_has_role(array['owner','admin','front_desk'])));--> statement-breakpoint
+CREATE POLICY "household_member_update" ON "household_member" AS PERMISSIVE FOR UPDATE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin','front_desk']))) WITH CHECK ((select app_has_role(array['owner','admin','front_desk'])));--> statement-breakpoint
+CREATE POLICY "household_member_delete" ON "household_member" AS PERMISSIVE FOR DELETE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin','front_desk'])));--> statement-breakpoint
+CREATE POLICY "person_tenant" ON "person" AS RESTRICTIVE FOR ALL TO "gymcrm_app" USING (tenant_id = (select app_tenant())) WITH CHECK (tenant_id = (select app_tenant()));--> statement-breakpoint
+CREATE POLICY "person_select" ON "person" AS PERMISSIVE FOR SELECT TO "gymcrm_app" USING (((select app_has_role(array['owner','admin','front_desk','coach']))) or (id in (select unnest(app_my_person_ids()))));--> statement-breakpoint
+CREATE POLICY "person_insert" ON "person" AS PERMISSIVE FOR INSERT TO "gymcrm_app" WITH CHECK ((select app_has_role(array['owner','admin','front_desk'])));--> statement-breakpoint
+CREATE POLICY "person_update" ON "person" AS PERMISSIVE FOR UPDATE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin','front_desk']))) WITH CHECK ((select app_has_role(array['owner','admin','front_desk'])));--> statement-breakpoint
+CREATE POLICY "person_delete" ON "person" AS PERMISSIVE FOR DELETE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "person_stage_event_tenant" ON "person_stage_event" AS RESTRICTIVE FOR ALL TO "gymcrm_app" USING (tenant_id = (select app_tenant())) WITH CHECK (tenant_id = (select app_tenant()));--> statement-breakpoint
+CREATE POLICY "person_stage_event_select" ON "person_stage_event" AS PERMISSIVE FOR SELECT TO "gymcrm_app" USING ((select app_has_role(array['owner','admin','front_desk'])));--> statement-breakpoint
+CREATE POLICY "person_stage_event_insert" ON "person_stage_event" AS PERMISSIVE FOR INSERT TO "gymcrm_app" WITH CHECK ((select app_has_role(array['owner','admin','front_desk'])));--> statement-breakpoint
+CREATE POLICY "membership_tenant" ON "membership" AS RESTRICTIVE FOR ALL TO "gymcrm_app" USING (tenant_id = (select app_tenant())) WITH CHECK (tenant_id = (select app_tenant()));--> statement-breakpoint
+CREATE POLICY "membership_select" ON "membership" AS PERMISSIVE FOR SELECT TO "gymcrm_app" USING (((select app_has_role(array['owner','admin','front_desk']))) or (person_id in (select unnest(app_my_person_ids()))));--> statement-breakpoint
+CREATE POLICY "membership_insert" ON "membership" AS PERMISSIVE FOR INSERT TO "gymcrm_app" WITH CHECK ((select app_has_role(array['owner','admin','front_desk'])));--> statement-breakpoint
+CREATE POLICY "membership_update" ON "membership" AS PERMISSIVE FOR UPDATE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin','front_desk']))) WITH CHECK ((select app_has_role(array['owner','admin','front_desk'])));--> statement-breakpoint
+CREATE POLICY "membership_delete" ON "membership" AS PERMISSIVE FOR DELETE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "membership_plan_tenant" ON "membership_plan" AS RESTRICTIVE FOR ALL TO "gymcrm_app" USING (tenant_id = (select app_tenant())) WITH CHECK (tenant_id = (select app_tenant()));--> statement-breakpoint
+CREATE POLICY "membership_plan_select" ON "membership_plan" AS PERMISSIVE FOR SELECT TO "gymcrm_app" USING ((select app_in_tenant()));--> statement-breakpoint
+CREATE POLICY "membership_plan_insert" ON "membership_plan" AS PERMISSIVE FOR INSERT TO "gymcrm_app" WITH CHECK ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "membership_plan_update" ON "membership_plan" AS PERMISSIVE FOR UPDATE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin']))) WITH CHECK ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "membership_plan_delete" ON "membership_plan" AS PERMISSIVE FOR DELETE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "program_tenant" ON "program" AS RESTRICTIVE FOR ALL TO "gymcrm_app" USING (tenant_id = (select app_tenant())) WITH CHECK (tenant_id = (select app_tenant()));--> statement-breakpoint
+CREATE POLICY "program_select" ON "program" AS PERMISSIVE FOR SELECT TO "gymcrm_app" USING ((select app_in_tenant()));--> statement-breakpoint
+CREATE POLICY "program_insert" ON "program" AS PERMISSIVE FOR INSERT TO "gymcrm_app" WITH CHECK ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "program_update" ON "program" AS PERMISSIVE FOR UPDATE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin']))) WITH CHECK ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "program_delete" ON "program" AS PERMISSIVE FOR DELETE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "attendance_tenant" ON "attendance" AS RESTRICTIVE FOR ALL TO "gymcrm_app" USING (tenant_id = (select app_tenant())) WITH CHECK (tenant_id = (select app_tenant()));--> statement-breakpoint
+CREATE POLICY "attendance_select" ON "attendance" AS PERMISSIVE FOR SELECT TO "gymcrm_app" USING (((select app_has_role(array['owner','admin','front_desk','coach']))) or (person_id in (select unnest(app_my_person_ids()))));--> statement-breakpoint
+CREATE POLICY "attendance_insert" ON "attendance" AS PERMISSIVE FOR INSERT TO "gymcrm_app" WITH CHECK (((select app_has_role(array['owner','admin','front_desk','coach']))) or (person_id in (select unnest(app_my_person_ids()))));--> statement-breakpoint
+CREATE POLICY "attendance_update" ON "attendance" AS PERMISSIVE FOR UPDATE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin','front_desk']))) WITH CHECK ((select app_has_role(array['owner','admin','front_desk'])));--> statement-breakpoint
+CREATE POLICY "attendance_delete" ON "attendance" AS PERMISSIVE FOR DELETE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin','front_desk'])));--> statement-breakpoint
+CREATE POLICY "booking_tenant" ON "booking" AS RESTRICTIVE FOR ALL TO "gymcrm_app" USING (tenant_id = (select app_tenant())) WITH CHECK (tenant_id = (select app_tenant()));--> statement-breakpoint
+CREATE POLICY "booking_select" ON "booking" AS PERMISSIVE FOR SELECT TO "gymcrm_app" USING (((select app_has_role(array['owner','admin','front_desk','coach']))) or (person_id in (select unnest(app_my_person_ids()))));--> statement-breakpoint
+CREATE POLICY "booking_insert" ON "booking" AS PERMISSIVE FOR INSERT TO "gymcrm_app" WITH CHECK (((select app_has_role(array['owner','admin','front_desk','coach']))) or (person_id in (select unnest(app_my_person_ids()))));--> statement-breakpoint
+CREATE POLICY "booking_update" ON "booking" AS PERMISSIVE FOR UPDATE TO "gymcrm_app" USING (((select app_has_role(array['owner','admin','front_desk','coach']))) or (person_id in (select unnest(app_my_person_ids())))) WITH CHECK (((select app_has_role(array['owner','admin','front_desk','coach']))) or (person_id in (select unnest(app_my_person_ids()))));--> statement-breakpoint
+CREATE POLICY "booking_delete" ON "booking" AS PERMISSIVE FOR DELETE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin','front_desk'])));--> statement-breakpoint
+CREATE POLICY "class_session_tenant" ON "class_session" AS RESTRICTIVE FOR ALL TO "gymcrm_app" USING (tenant_id = (select app_tenant())) WITH CHECK (tenant_id = (select app_tenant()));--> statement-breakpoint
+CREATE POLICY "class_session_select" ON "class_session" AS PERMISSIVE FOR SELECT TO "gymcrm_app" USING ((select app_in_tenant()));--> statement-breakpoint
+CREATE POLICY "class_session_insert" ON "class_session" AS PERMISSIVE FOR INSERT TO "gymcrm_app" WITH CHECK ((select app_has_role(array['owner','admin','front_desk'])));--> statement-breakpoint
+CREATE POLICY "class_session_update" ON "class_session" AS PERMISSIVE FOR UPDATE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin','front_desk']))) WITH CHECK ((select app_has_role(array['owner','admin','front_desk'])));--> statement-breakpoint
+CREATE POLICY "class_session_delete" ON "class_session" AS PERMISSIVE FOR DELETE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin','front_desk'])));--> statement-breakpoint
+CREATE POLICY "class_type_tenant" ON "class_type" AS RESTRICTIVE FOR ALL TO "gymcrm_app" USING (tenant_id = (select app_tenant())) WITH CHECK (tenant_id = (select app_tenant()));--> statement-breakpoint
+CREATE POLICY "class_type_select" ON "class_type" AS PERMISSIVE FOR SELECT TO "gymcrm_app" USING ((select app_in_tenant()));--> statement-breakpoint
+CREATE POLICY "class_type_insert" ON "class_type" AS PERMISSIVE FOR INSERT TO "gymcrm_app" WITH CHECK ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "class_type_update" ON "class_type" AS PERMISSIVE FOR UPDATE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin']))) WITH CHECK ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "class_type_delete" ON "class_type" AS PERMISSIVE FOR DELETE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "member_rank_tenant" ON "member_rank" AS RESTRICTIVE FOR ALL TO "gymcrm_app" USING (tenant_id = (select app_tenant())) WITH CHECK (tenant_id = (select app_tenant()));--> statement-breakpoint
+CREATE POLICY "member_rank_select" ON "member_rank" AS PERMISSIVE FOR SELECT TO "gymcrm_app" USING (((select app_has_role(array['owner','admin','front_desk','coach']))) or (person_id in (select unnest(app_my_person_ids()))));--> statement-breakpoint
+CREATE POLICY "member_rank_insert" ON "member_rank" AS PERMISSIVE FOR INSERT TO "gymcrm_app" WITH CHECK ((select app_has_role(array['owner','admin','coach'])));--> statement-breakpoint
+CREATE POLICY "member_rank_update" ON "member_rank" AS PERMISSIVE FOR UPDATE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin','coach']))) WITH CHECK ((select app_has_role(array['owner','admin','coach'])));--> statement-breakpoint
+CREATE POLICY "member_rank_delete" ON "member_rank" AS PERMISSIVE FOR DELETE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "promotion_event_tenant" ON "promotion_event" AS RESTRICTIVE FOR ALL TO "gymcrm_app" USING (tenant_id = (select app_tenant())) WITH CHECK (tenant_id = (select app_tenant()));--> statement-breakpoint
+CREATE POLICY "promotion_event_select" ON "promotion_event" AS PERMISSIVE FOR SELECT TO "gymcrm_app" USING (((select app_has_role(array['owner','admin','front_desk','coach']))) or (person_id in (select unnest(app_my_person_ids()))));--> statement-breakpoint
+CREATE POLICY "promotion_event_insert" ON "promotion_event" AS PERMISSIVE FOR INSERT TO "gymcrm_app" WITH CHECK ((select app_has_role(array['owner','admin','coach'])));--> statement-breakpoint
+CREATE POLICY "promotion_event_delete" ON "promotion_event" AS PERMISSIVE FOR DELETE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "rank_tenant" ON "rank" AS RESTRICTIVE FOR ALL TO "gymcrm_app" USING (tenant_id = (select app_tenant())) WITH CHECK (tenant_id = (select app_tenant()));--> statement-breakpoint
+CREATE POLICY "rank_select" ON "rank" AS PERMISSIVE FOR SELECT TO "gymcrm_app" USING ((select app_in_tenant()));--> statement-breakpoint
+CREATE POLICY "rank_insert" ON "rank" AS PERMISSIVE FOR INSERT TO "gymcrm_app" WITH CHECK ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "rank_update" ON "rank" AS PERMISSIVE FOR UPDATE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin']))) WITH CHECK ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "rank_delete" ON "rank" AS PERMISSIVE FOR DELETE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "rank_requirement_tenant" ON "rank_requirement" AS RESTRICTIVE FOR ALL TO "gymcrm_app" USING (tenant_id = (select app_tenant())) WITH CHECK (tenant_id = (select app_tenant()));--> statement-breakpoint
+CREATE POLICY "rank_requirement_select" ON "rank_requirement" AS PERMISSIVE FOR SELECT TO "gymcrm_app" USING ((select app_in_tenant()));--> statement-breakpoint
+CREATE POLICY "rank_requirement_insert" ON "rank_requirement" AS PERMISSIVE FOR INSERT TO "gymcrm_app" WITH CHECK ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "rank_requirement_update" ON "rank_requirement" AS PERMISSIVE FOR UPDATE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin']))) WITH CHECK ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "rank_requirement_delete" ON "rank_requirement" AS PERMISSIVE FOR DELETE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "rank_track_tenant" ON "rank_track" AS RESTRICTIVE FOR ALL TO "gymcrm_app" USING (tenant_id = (select app_tenant())) WITH CHECK (tenant_id = (select app_tenant()));--> statement-breakpoint
+CREATE POLICY "rank_track_select" ON "rank_track" AS PERMISSIVE FOR SELECT TO "gymcrm_app" USING ((select app_in_tenant()));--> statement-breakpoint
+CREATE POLICY "rank_track_insert" ON "rank_track" AS PERMISSIVE FOR INSERT TO "gymcrm_app" WITH CHECK ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "rank_track_update" ON "rank_track" AS PERMISSIVE FOR UPDATE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin']))) WITH CHECK ((select app_has_role(array['owner','admin'])));--> statement-breakpoint
+CREATE POLICY "rank_track_delete" ON "rank_track" AS PERMISSIVE FOR DELETE TO "gymcrm_app" USING ((select app_has_role(array['owner','admin'])));

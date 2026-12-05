@@ -1,6 +1,6 @@
 {
-  "id": "cdc20a29-2485-495a-9cc6-73f24910164f",
-  "prevId": "ff94ac73-3403-41fc-8a73-722613e574df",
+  "id": "79191a8b-8d54-469c-a031-ba74143df05b",
+  "prevId": "f7eb500c-117b-49e5-9bb9-c356c5e3eacb",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -94,15 +94,15 @@
         "account_user_id_user_id_fk": {
           "name": "account_user_id_user_id_fk",
           "tableFrom": "account",
+          "tableTo": "user",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -171,25 +171,25 @@
         "session_user_id_user_id_fk": {
           "name": "session_user_id_user_id_fk",
           "tableFrom": "session",
+          "tableTo": "user",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "session_token_unique": {
           "name": "session_token_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "token"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -252,10 +252,10 @@
       "uniqueConstraints": {
         "user_email_unique": {
           "name": "user_email_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "email"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {},
@@ -369,38 +369,294 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "discipline_tenant_id_tenant_id_fk": {
           "name": "discipline_tenant_id_tenant_id_fk",
           "tableFrom": "discipline",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {
-        "discipline_tenant_isolation": {
-          "name": "discipline_tenant_isolation",
-          "as": "PERMISSIVE",
+        "discipline_tenant": {
+          "name": "discipline_tenant",
+          "as": "RESTRICTIVE",
           "for": "ALL",
           "to": [
             "gymcrm_app"
           ],
-          "using": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+          "using": "tenant_id = (select app_tenant())",
+          "withCheck": "tenant_id = (select app_tenant())"
+        },
+        "discipline_select": {
+          "name": "discipline_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_in_tenant())"
+        },
+        "discipline_insert": {
+          "name": "discipline_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "withCheck": "(select app_has_role(array['owner','admin']))"
+        },
+        "discipline_update": {
+          "name": "discipline_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin']))",
+          "withCheck": "(select app_has_role(array['owner','admin']))"
+        },
+        "discipline_delete": {
+          "name": "discipline_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin']))"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.invite": {
+      "name": "invite",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "gym_role",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "person_id": {
+          "name": "person_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "invited_by_user_id": {
+          "name": "invited_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "accepted_at": {
+          "name": "accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "accepted_by_user_id": {
+          "name": "accepted_by_user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "invite_tenant_id_index": {
+          "name": "invite_tenant_id_index",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "invite_tenant_id_tenant_id_fk": {
+          "name": "invite_tenant_id_tenant_id_fk",
+          "tableFrom": "invite",
+          "tableTo": "tenant",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "invite_person_id_person_id_fk": {
+          "name": "invite_person_id_person_id_fk",
+          "tableFrom": "invite",
+          "tableTo": "person",
+          "columnsFrom": [
+            "person_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "invite_invited_by_user_id_user_id_fk": {
+          "name": "invite_invited_by_user_id_user_id_fk",
+          "tableFrom": "invite",
+          "tableTo": "user",
+          "columnsFrom": [
+            "invited_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        },
+        "invite_accepted_by_user_id_user_id_fk": {
+          "name": "invite_accepted_by_user_id_user_id_fk",
+          "tableFrom": "invite",
+          "tableTo": "user",
+          "columnsFrom": [
+            "accepted_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "invite_token_hash_unique": {
+          "name": "invite_token_hash_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "token_hash"
+          ]
+        }
+      },
+      "policies": {
+        "invite_tenant": {
+          "name": "invite_tenant",
+          "as": "RESTRICTIVE",
+          "for": "ALL",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "tenant_id = (select app_tenant())",
+          "withCheck": "tenant_id = (select app_tenant())"
+        },
+        "invite_select": {
+          "name": "invite_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin','front_desk']))"
+        },
+        "invite_insert": {
+          "name": "invite_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "withCheck": "(role = 'member' and (select app_has_role(array['owner','admin','front_desk']))) or ((select app_has_role(array['owner','admin'])) and (role <> 'owner' or (select app_has_role(array['owner']))))"
+        },
+        "invite_update": {
+          "name": "invite_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(role = 'member' and (select app_has_role(array['owner','admin','front_desk']))) or ((select app_has_role(array['owner','admin'])) and (role <> 'owner' or (select app_has_role(array['owner']))))",
+          "withCheck": "(role = 'member' and (select app_has_role(array['owner','admin','front_desk']))) or ((select app_has_role(array['owner','admin'])) and (role <> 'owner' or (select app_has_role(array['owner']))))"
+        },
+        "invite_delete": {
+          "name": "invite_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin']))"
         }
       },
       "checkConstraints": {},
@@ -467,38 +723,75 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "location_tenant_id_tenant_id_fk": {
           "name": "location_tenant_id_tenant_id_fk",
           "tableFrom": "location",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {
-        "location_tenant_isolation": {
-          "name": "location_tenant_isolation",
-          "as": "PERMISSIVE",
+        "location_tenant": {
+          "name": "location_tenant",
+          "as": "RESTRICTIVE",
           "for": "ALL",
           "to": [
             "gymcrm_app"
           ],
-          "using": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+          "using": "tenant_id = (select app_tenant())",
+          "withCheck": "tenant_id = (select app_tenant())"
+        },
+        "location_select": {
+          "name": "location_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_in_tenant())"
+        },
+        "location_insert": {
+          "name": "location_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "withCheck": "(select app_has_role(array['owner','admin']))"
+        },
+        "location_update": {
+          "name": "location_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin']))",
+          "withCheck": "(select app_has_role(array['owner','admin']))"
+        },
+        "location_delete": {
+          "name": "location_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin']))"
         }
       },
       "checkConstraints": {},
@@ -534,7 +827,7 @@
         },
         "role": {
           "name": "role",
-          "type": "staff_role",
+          "type": "gym_role",
           "typeSchema": "public",
           "primaryKey": false,
           "notNull": true
@@ -566,75 +859,111 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "role_assignment_tenant_id_tenant_id_fk": {
           "name": "role_assignment_tenant_id_tenant_id_fk",
           "tableFrom": "role_assignment",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "role_assignment_user_id_user_id_fk": {
           "name": "role_assignment_user_id_user_id_fk",
           "tableFrom": "role_assignment",
+          "tableTo": "user",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "role_assignment_location_id_location_id_fk": {
           "name": "role_assignment_location_id_location_id_fk",
           "tableFrom": "role_assignment",
+          "tableTo": "location",
           "columnsFrom": [
             "location_id"
           ],
-          "tableTo": "location",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "role_assignment_tenant_id_user_id_location_id_role_unique": {
-          "name": "role_assignment_tenant_id_user_id_location_id_role_unique",
+        "role_assignment_tenant_id_user_id_role_unique": {
+          "name": "role_assignment_tenant_id_user_id_role_unique",
+          "nullsNotDistinct": true,
           "columns": [
             "tenant_id",
             "user_id",
-            "location_id",
             "role"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
-        "role_assignment_tenant_isolation": {
-          "name": "role_assignment_tenant_isolation",
-          "as": "PERMISSIVE",
+        "role_assignment_tenant": {
+          "name": "role_assignment_tenant",
+          "as": "RESTRICTIVE",
           "for": "ALL",
           "to": [
             "gymcrm_app"
           ],
-          "using": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+          "using": "tenant_id = (select app_tenant())",
+          "withCheck": "tenant_id = (select app_tenant())"
+        },
+        "role_assignment_select": {
+          "name": "role_assignment_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin'])) or user_id = (select app_user())"
+        },
+        "role_assignment_insert": {
+          "name": "role_assignment_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "withCheck": "(select app_has_role(array['owner','admin'])) and (role <> 'owner' or (select app_has_role(array['owner'])))"
+        },
+        "role_assignment_update": {
+          "name": "role_assignment_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin'])) and (role <> 'owner' or (select app_has_role(array['owner'])))",
+          "withCheck": "(select app_has_role(array['owner','admin'])) and (role <> 'owner' or (select app_has_role(array['owner'])))"
+        },
+        "role_assignment_delete": {
+          "name": "role_assignment_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin'])) and (role <> 'owner' or (select app_has_role(array['owner'])))"
         }
       },
       "checkConstraints": {},
@@ -703,21 +1032,31 @@
       "uniqueConstraints": {
         "tenant_slug_unique": {
           "name": "tenant_slug_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "slug"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
-        "tenant_self": {
-          "name": "tenant_self",
+        "tenant_select": {
+          "name": "tenant_select",
           "as": "PERMISSIVE",
           "for": "SELECT",
           "to": [
             "gymcrm_app"
           ],
-          "using": "id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+          "using": "id = (select app_tenant()) and (select app_in_tenant())"
+        },
+        "tenant_update": {
+          "name": "tenant_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "id = (select app_tenant()) and (select app_has_role(array['owner']))",
+          "withCheck": "id = (select app_tenant()) and (select app_has_role(array['owner']))"
         }
       },
       "checkConstraints": {},
@@ -784,51 +1123,88 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "household_tenant_id_tenant_id_fk": {
           "name": "household_tenant_id_tenant_id_fk",
           "tableFrom": "household",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "household_billing_owner_person_id_person_id_fk": {
           "name": "household_billing_owner_person_id_person_id_fk",
           "tableFrom": "household",
+          "tableTo": "person",
           "columnsFrom": [
             "billing_owner_person_id"
           ],
-          "tableTo": "person",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {
-        "household_tenant_isolation": {
-          "name": "household_tenant_isolation",
-          "as": "PERMISSIVE",
+        "household_tenant": {
+          "name": "household_tenant",
+          "as": "RESTRICTIVE",
           "for": "ALL",
           "to": [
             "gymcrm_app"
           ],
-          "using": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+          "using": "tenant_id = (select app_tenant())",
+          "withCheck": "tenant_id = (select app_tenant())"
+        },
+        "household_select": {
+          "name": "household_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "((select app_has_role(array['owner','admin','front_desk','coach']))) or (id in (select unnest(app_my_household_ids())))"
+        },
+        "household_insert": {
+          "name": "household_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "withCheck": "(select app_has_role(array['owner','admin','front_desk']))"
+        },
+        "household_update": {
+          "name": "household_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin','front_desk']))",
+          "withCheck": "(select app_has_role(array['owner','admin','front_desk']))"
+        },
+        "household_delete": {
+          "name": "household_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin']))"
         }
       },
       "checkConstraints": {},
@@ -896,64 +1272,101 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "household_member_tenant_id_tenant_id_fk": {
           "name": "household_member_tenant_id_tenant_id_fk",
           "tableFrom": "household_member",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "household_member_household_id_household_id_fk": {
           "name": "household_member_household_id_household_id_fk",
           "tableFrom": "household_member",
+          "tableTo": "household",
           "columnsFrom": [
             "household_id"
           ],
-          "tableTo": "household",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "household_member_person_id_person_id_fk": {
           "name": "household_member_person_id_person_id_fk",
           "tableFrom": "household_member",
+          "tableTo": "person",
           "columnsFrom": [
             "person_id"
           ],
-          "tableTo": "person",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {
-        "household_member_tenant_isolation": {
-          "name": "household_member_tenant_isolation",
-          "as": "PERMISSIVE",
+        "household_member_tenant": {
+          "name": "household_member_tenant",
+          "as": "RESTRICTIVE",
           "for": "ALL",
           "to": [
             "gymcrm_app"
           ],
-          "using": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+          "using": "tenant_id = (select app_tenant())",
+          "withCheck": "tenant_id = (select app_tenant())"
+        },
+        "household_member_select": {
+          "name": "household_member_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "((select app_has_role(array['owner','admin','front_desk','coach']))) or (household_id in (select unnest(app_my_household_ids())))"
+        },
+        "household_member_insert": {
+          "name": "household_member_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "withCheck": "(select app_has_role(array['owner','admin','front_desk']))"
+        },
+        "household_member_update": {
+          "name": "household_member_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin','front_desk']))",
+          "withCheck": "(select app_has_role(array['owner','admin','front_desk']))"
+        },
+        "household_member_delete": {
+          "name": "household_member_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin','front_desk']))"
         }
       },
       "checkConstraints": {},
@@ -1065,9 +1478,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "person_tenant_id_email_index": {
           "name": "person_tenant_id_email_index",
@@ -1086,64 +1499,110 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "person_tenant_id_tenant_id_fk": {
           "name": "person_tenant_id_tenant_id_fk",
           "tableFrom": "person",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "person_user_id_user_id_fk": {
           "name": "person_user_id_user_id_fk",
           "tableFrom": "person",
+          "tableTo": "user",
           "columnsFrom": [
             "user_id"
           ],
-          "tableTo": "user",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "set null"
+          "onDelete": "set null",
+          "onUpdate": "no action"
         },
         "person_home_location_id_location_id_fk": {
           "name": "person_home_location_id_location_id_fk",
           "tableFrom": "person",
+          "tableTo": "location",
           "columnsFrom": [
             "home_location_id"
           ],
-          "tableTo": "location",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
+      "uniqueConstraints": {
+        "person_tenant_id_user_id_unique": {
+          "name": "person_tenant_id_user_id_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "tenant_id",
+            "user_id"
+          ]
+        }
+      },
       "policies": {
-        "person_tenant_isolation": {
-          "name": "person_tenant_isolation",
-          "as": "PERMISSIVE",
+        "person_tenant": {
+          "name": "person_tenant",
+          "as": "RESTRICTIVE",
           "for": "ALL",
           "to": [
             "gymcrm_app"
           ],
-          "using": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+          "using": "tenant_id = (select app_tenant())",
+          "withCheck": "tenant_id = (select app_tenant())"
+        },
+        "person_select": {
+          "name": "person_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "((select app_has_role(array['owner','admin','front_desk','coach']))) or (id in (select unnest(app_my_person_ids())))"
+        },
+        "person_insert": {
+          "name": "person_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "withCheck": "(select app_has_role(array['owner','admin','front_desk']))"
+        },
+        "person_update": {
+          "name": "person_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin','front_desk']))",
+          "withCheck": "(select app_has_role(array['owner','admin','front_desk']))"
+        },
+        "person_delete": {
+          "name": "person_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin']))"
         }
       },
       "checkConstraints": {},
@@ -1217,51 +1676,69 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "person_stage_event_tenant_id_tenant_id_fk": {
           "name": "person_stage_event_tenant_id_tenant_id_fk",
           "tableFrom": "person_stage_event",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "person_stage_event_person_id_person_id_fk": {
           "name": "person_stage_event_person_id_person_id_fk",
           "tableFrom": "person_stage_event",
+          "tableTo": "person",
           "columnsFrom": [
             "person_id"
           ],
-          "tableTo": "person",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {
-        "person_stage_event_tenant_isolation": {
-          "name": "person_stage_event_tenant_isolation",
-          "as": "PERMISSIVE",
+        "person_stage_event_tenant": {
+          "name": "person_stage_event_tenant",
+          "as": "RESTRICTIVE",
           "for": "ALL",
           "to": [
             "gymcrm_app"
           ],
-          "using": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+          "using": "tenant_id = (select app_tenant())",
+          "withCheck": "tenant_id = (select app_tenant())"
+        },
+        "person_stage_event_select": {
+          "name": "person_stage_event_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin','front_desk']))"
+        },
+        "person_stage_event_insert": {
+          "name": "person_stage_event_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "withCheck": "(select app_has_role(array['owner','admin','front_desk']))"
         }
       },
       "checkConstraints": {},
@@ -1360,9 +1837,9 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         },
         "membership_person_id_index": {
           "name": "membership_person_id_index",
@@ -1375,77 +1852,114 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "membership_tenant_id_tenant_id_fk": {
           "name": "membership_tenant_id_tenant_id_fk",
           "tableFrom": "membership",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "membership_person_id_person_id_fk": {
           "name": "membership_person_id_person_id_fk",
           "tableFrom": "membership",
+          "tableTo": "person",
           "columnsFrom": [
             "person_id"
           ],
-          "tableTo": "person",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "membership_plan_id_membership_plan_id_fk": {
           "name": "membership_plan_id_membership_plan_id_fk",
           "tableFrom": "membership",
+          "tableTo": "membership_plan",
           "columnsFrom": [
             "plan_id"
           ],
-          "tableTo": "membership_plan",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "membership_household_id_household_id_fk": {
           "name": "membership_household_id_household_id_fk",
           "tableFrom": "membership",
+          "tableTo": "household",
           "columnsFrom": [
             "household_id"
           ],
-          "tableTo": "household",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {
-        "membership_tenant_isolation": {
-          "name": "membership_tenant_isolation",
-          "as": "PERMISSIVE",
+        "membership_tenant": {
+          "name": "membership_tenant",
+          "as": "RESTRICTIVE",
           "for": "ALL",
           "to": [
             "gymcrm_app"
           ],
-          "using": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+          "using": "tenant_id = (select app_tenant())",
+          "withCheck": "tenant_id = (select app_tenant())"
+        },
+        "membership_select": {
+          "name": "membership_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "((select app_has_role(array['owner','admin','front_desk']))) or (person_id in (select unnest(app_my_person_ids())))"
+        },
+        "membership_insert": {
+          "name": "membership_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "withCheck": "(select app_has_role(array['owner','admin','front_desk']))"
+        },
+        "membership_update": {
+          "name": "membership_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin','front_desk']))",
+          "withCheck": "(select app_has_role(array['owner','admin','front_desk']))"
+        },
+        "membership_delete": {
+          "name": "membership_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin']))"
         }
       },
       "checkConstraints": {},
@@ -1538,38 +2052,75 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "membership_plan_tenant_id_tenant_id_fk": {
           "name": "membership_plan_tenant_id_tenant_id_fk",
           "tableFrom": "membership_plan",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {
-        "membership_plan_tenant_isolation": {
-          "name": "membership_plan_tenant_isolation",
-          "as": "PERMISSIVE",
+        "membership_plan_tenant": {
+          "name": "membership_plan_tenant",
+          "as": "RESTRICTIVE",
           "for": "ALL",
           "to": [
             "gymcrm_app"
           ],
-          "using": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+          "using": "tenant_id = (select app_tenant())",
+          "withCheck": "tenant_id = (select app_tenant())"
+        },
+        "membership_plan_select": {
+          "name": "membership_plan_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_in_tenant())"
+        },
+        "membership_plan_insert": {
+          "name": "membership_plan_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "withCheck": "(select app_has_role(array['owner','admin']))"
+        },
+        "membership_plan_update": {
+          "name": "membership_plan_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin']))",
+          "withCheck": "(select app_has_role(array['owner','admin']))"
+        },
+        "membership_plan_delete": {
+          "name": "membership_plan_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin']))"
         }
       },
       "checkConstraints": {},
@@ -1644,64 +2195,101 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "program_tenant_id_tenant_id_fk": {
           "name": "program_tenant_id_tenant_id_fk",
           "tableFrom": "program",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "program_discipline_id_discipline_id_fk": {
           "name": "program_discipline_id_discipline_id_fk",
           "tableFrom": "program",
+          "tableTo": "discipline",
           "columnsFrom": [
             "discipline_id"
           ],
-          "tableTo": "discipline",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "program_location_id_location_id_fk": {
           "name": "program_location_id_location_id_fk",
           "tableFrom": "program",
+          "tableTo": "location",
           "columnsFrom": [
             "location_id"
           ],
-          "tableTo": "location",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {
-        "program_tenant_isolation": {
-          "name": "program_tenant_isolation",
-          "as": "PERMISSIVE",
+        "program_tenant": {
+          "name": "program_tenant",
+          "as": "RESTRICTIVE",
           "for": "ALL",
           "to": [
             "gymcrm_app"
           ],
-          "using": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+          "using": "tenant_id = (select app_tenant())",
+          "withCheck": "tenant_id = (select app_tenant())"
+        },
+        "program_select": {
+          "name": "program_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_in_tenant())"
+        },
+        "program_insert": {
+          "name": "program_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "withCheck": "(select app_has_role(array['owner','admin']))"
+        },
+        "program_update": {
+          "name": "program_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin']))",
+          "withCheck": "(select app_has_role(array['owner','admin']))"
+        },
+        "program_delete": {
+          "name": "program_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin']))"
         }
       },
       "checkConstraints": {},
@@ -1782,73 +2370,110 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "attendance_tenant_id_tenant_id_fk": {
           "name": "attendance_tenant_id_tenant_id_fk",
           "tableFrom": "attendance",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "attendance_session_id_class_session_id_fk": {
           "name": "attendance_session_id_class_session_id_fk",
           "tableFrom": "attendance",
+          "tableTo": "class_session",
           "columnsFrom": [
             "session_id"
           ],
-          "tableTo": "class_session",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "attendance_person_id_person_id_fk": {
           "name": "attendance_person_id_person_id_fk",
           "tableFrom": "attendance",
+          "tableTo": "person",
           "columnsFrom": [
             "person_id"
           ],
-          "tableTo": "person",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "attendance_session_id_person_id_unique": {
           "name": "attendance_session_id_person_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "session_id",
             "person_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
-        "attendance_tenant_isolation": {
-          "name": "attendance_tenant_isolation",
-          "as": "PERMISSIVE",
+        "attendance_tenant": {
+          "name": "attendance_tenant",
+          "as": "RESTRICTIVE",
           "for": "ALL",
           "to": [
             "gymcrm_app"
           ],
-          "using": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+          "using": "tenant_id = (select app_tenant())",
+          "withCheck": "tenant_id = (select app_tenant())"
+        },
+        "attendance_select": {
+          "name": "attendance_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "((select app_has_role(array['owner','admin','front_desk','coach']))) or (person_id in (select unnest(app_my_person_ids())))"
+        },
+        "attendance_insert": {
+          "name": "attendance_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "withCheck": "((select app_has_role(array['owner','admin','front_desk','coach']))) or (person_id in (select unnest(app_my_person_ids())))"
+        },
+        "attendance_update": {
+          "name": "attendance_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin','front_desk']))",
+          "withCheck": "(select app_has_role(array['owner','admin','front_desk']))"
+        },
+        "attendance_delete": {
+          "name": "attendance_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin','front_desk']))"
         }
       },
       "checkConstraints": {},
@@ -1930,73 +2555,110 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "booking_tenant_id_tenant_id_fk": {
           "name": "booking_tenant_id_tenant_id_fk",
           "tableFrom": "booking",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "booking_session_id_class_session_id_fk": {
           "name": "booking_session_id_class_session_id_fk",
           "tableFrom": "booking",
+          "tableTo": "class_session",
           "columnsFrom": [
             "session_id"
           ],
-          "tableTo": "class_session",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "booking_person_id_person_id_fk": {
           "name": "booking_person_id_person_id_fk",
           "tableFrom": "booking",
+          "tableTo": "person",
           "columnsFrom": [
             "person_id"
           ],
-          "tableTo": "person",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
         "booking_session_id_person_id_unique": {
           "name": "booking_session_id_person_id_unique",
+          "nullsNotDistinct": false,
           "columns": [
             "session_id",
             "person_id"
-          ],
-          "nullsNotDistinct": false
+          ]
         }
       },
       "policies": {
-        "booking_tenant_isolation": {
-          "name": "booking_tenant_isolation",
-          "as": "PERMISSIVE",
+        "booking_tenant": {
+          "name": "booking_tenant",
+          "as": "RESTRICTIVE",
           "for": "ALL",
           "to": [
             "gymcrm_app"
           ],
-          "using": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+          "using": "tenant_id = (select app_tenant())",
+          "withCheck": "tenant_id = (select app_tenant())"
+        },
+        "booking_select": {
+          "name": "booking_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "((select app_has_role(array['owner','admin','front_desk','coach']))) or (person_id in (select unnest(app_my_person_ids())))"
+        },
+        "booking_insert": {
+          "name": "booking_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "withCheck": "((select app_has_role(array['owner','admin','front_desk','coach']))) or (person_id in (select unnest(app_my_person_ids())))"
+        },
+        "booking_update": {
+          "name": "booking_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "((select app_has_role(array['owner','admin','front_desk','coach']))) or (person_id in (select unnest(app_my_person_ids())))",
+          "withCheck": "((select app_has_role(array['owner','admin','front_desk','coach']))) or (person_id in (select unnest(app_my_person_ids())))"
+        },
+        "booking_delete": {
+          "name": "booking_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin','front_desk']))"
         }
       },
       "checkConstraints": {},
@@ -2091,64 +2753,101 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "class_session_tenant_id_tenant_id_fk": {
           "name": "class_session_tenant_id_tenant_id_fk",
           "tableFrom": "class_session",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "class_session_class_type_id_class_type_id_fk": {
           "name": "class_session_class_type_id_class_type_id_fk",
           "tableFrom": "class_session",
+          "tableTo": "class_type",
           "columnsFrom": [
             "class_type_id"
           ],
-          "tableTo": "class_type",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "class_session_location_id_location_id_fk": {
           "name": "class_session_location_id_location_id_fk",
           "tableFrom": "class_session",
+          "tableTo": "location",
           "columnsFrom": [
             "location_id"
           ],
-          "tableTo": "location",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {
-        "class_session_tenant_isolation": {
-          "name": "class_session_tenant_isolation",
-          "as": "PERMISSIVE",
+        "class_session_tenant": {
+          "name": "class_session_tenant",
+          "as": "RESTRICTIVE",
           "for": "ALL",
           "to": [
             "gymcrm_app"
           ],
-          "using": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+          "using": "tenant_id = (select app_tenant())",
+          "withCheck": "tenant_id = (select app_tenant())"
+        },
+        "class_session_select": {
+          "name": "class_session_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_in_tenant())"
+        },
+        "class_session_insert": {
+          "name": "class_session_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "withCheck": "(select app_has_role(array['owner','admin','front_desk']))"
+        },
+        "class_session_update": {
+          "name": "class_session_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin','front_desk']))",
+          "withCheck": "(select app_has_role(array['owner','admin','front_desk']))"
+        },
+        "class_session_delete": {
+          "name": "class_session_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin','front_desk']))"
         }
       },
       "checkConstraints": {},
@@ -2235,64 +2934,101 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "class_type_tenant_id_tenant_id_fk": {
           "name": "class_type_tenant_id_tenant_id_fk",
           "tableFrom": "class_type",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "class_type_discipline_id_discipline_id_fk": {
           "name": "class_type_discipline_id_discipline_id_fk",
           "tableFrom": "class_type",
+          "tableTo": "discipline",
           "columnsFrom": [
             "discipline_id"
           ],
-          "tableTo": "discipline",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "class_type_program_id_program_id_fk": {
           "name": "class_type_program_id_program_id_fk",
           "tableFrom": "class_type",
+          "tableTo": "program",
           "columnsFrom": [
             "program_id"
           ],
-          "tableTo": "program",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {
-        "class_type_tenant_isolation": {
-          "name": "class_type_tenant_isolation",
-          "as": "PERMISSIVE",
+        "class_type_tenant": {
+          "name": "class_type_tenant",
+          "as": "RESTRICTIVE",
           "for": "ALL",
           "to": [
             "gymcrm_app"
           ],
-          "using": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+          "using": "tenant_id = (select app_tenant())",
+          "withCheck": "tenant_id = (select app_tenant())"
+        },
+        "class_type_select": {
+          "name": "class_type_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_in_tenant())"
+        },
+        "class_type_insert": {
+          "name": "class_type_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "withCheck": "(select app_has_role(array['owner','admin']))"
+        },
+        "class_type_update": {
+          "name": "class_type_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin']))",
+          "withCheck": "(select app_has_role(array['owner','admin']))"
+        },
+        "class_type_delete": {
+          "name": "class_type_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin']))"
         }
       },
       "checkConstraints": {},
@@ -2365,77 +3101,114 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "member_rank_tenant_id_tenant_id_fk": {
           "name": "member_rank_tenant_id_tenant_id_fk",
           "tableFrom": "member_rank",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "member_rank_person_id_person_id_fk": {
           "name": "member_rank_person_id_person_id_fk",
           "tableFrom": "member_rank",
+          "tableTo": "person",
           "columnsFrom": [
             "person_id"
           ],
-          "tableTo": "person",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "member_rank_track_id_rank_track_id_fk": {
           "name": "member_rank_track_id_rank_track_id_fk",
           "tableFrom": "member_rank",
+          "tableTo": "rank_track",
           "columnsFrom": [
             "track_id"
           ],
-          "tableTo": "rank_track",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "member_rank_current_rank_id_rank_id_fk": {
           "name": "member_rank_current_rank_id_rank_id_fk",
           "tableFrom": "member_rank",
+          "tableTo": "rank",
           "columnsFrom": [
             "current_rank_id"
           ],
-          "tableTo": "rank",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {
-        "member_rank_tenant_isolation": {
-          "name": "member_rank_tenant_isolation",
-          "as": "PERMISSIVE",
+        "member_rank_tenant": {
+          "name": "member_rank_tenant",
+          "as": "RESTRICTIVE",
           "for": "ALL",
           "to": [
             "gymcrm_app"
           ],
-          "using": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+          "using": "tenant_id = (select app_tenant())",
+          "withCheck": "tenant_id = (select app_tenant())"
+        },
+        "member_rank_select": {
+          "name": "member_rank_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "((select app_has_role(array['owner','admin','front_desk','coach']))) or (person_id in (select unnest(app_my_person_ids())))"
+        },
+        "member_rank_insert": {
+          "name": "member_rank_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "withCheck": "(select app_has_role(array['owner','admin','coach']))"
+        },
+        "member_rank_update": {
+          "name": "member_rank_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin','coach']))",
+          "withCheck": "(select app_has_role(array['owner','admin','coach']))"
+        },
+        "member_rank_delete": {
+          "name": "member_rank_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin']))"
         }
       },
       "checkConstraints": {},
@@ -2520,90 +3293,117 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "promotion_event_tenant_id_tenant_id_fk": {
           "name": "promotion_event_tenant_id_tenant_id_fk",
           "tableFrom": "promotion_event",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "promotion_event_person_id_person_id_fk": {
           "name": "promotion_event_person_id_person_id_fk",
           "tableFrom": "promotion_event",
+          "tableTo": "person",
           "columnsFrom": [
             "person_id"
           ],
-          "tableTo": "person",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "promotion_event_from_rank_id_rank_id_fk": {
           "name": "promotion_event_from_rank_id_rank_id_fk",
           "tableFrom": "promotion_event",
+          "tableTo": "rank",
           "columnsFrom": [
             "from_rank_id"
           ],
-          "tableTo": "rank",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "promotion_event_to_rank_id_rank_id_fk": {
           "name": "promotion_event_to_rank_id_rank_id_fk",
           "tableFrom": "promotion_event",
+          "tableTo": "rank",
           "columnsFrom": [
             "to_rank_id"
           ],
-          "tableTo": "rank",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "promotion_event_promoted_by_person_id_person_id_fk": {
           "name": "promotion_event_promoted_by_person_id_person_id_fk",
           "tableFrom": "promotion_event",
+          "tableTo": "person",
           "columnsFrom": [
             "promoted_by_person_id"
           ],
-          "tableTo": "person",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {
-        "promotion_event_tenant_isolation": {
-          "name": "promotion_event_tenant_isolation",
-          "as": "PERMISSIVE",
+        "promotion_event_tenant": {
+          "name": "promotion_event_tenant",
+          "as": "RESTRICTIVE",
           "for": "ALL",
           "to": [
             "gymcrm_app"
           ],
-          "using": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+          "using": "tenant_id = (select app_tenant())",
+          "withCheck": "tenant_id = (select app_tenant())"
+        },
+        "promotion_event_select": {
+          "name": "promotion_event_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "((select app_has_role(array['owner','admin','front_desk','coach']))) or (person_id in (select unnest(app_my_person_ids())))"
+        },
+        "promotion_event_insert": {
+          "name": "promotion_event_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "withCheck": "(select app_has_role(array['owner','admin','coach']))"
+        },
+        "promotion_event_delete": {
+          "name": "promotion_event_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin']))"
         }
       },
       "checkConstraints": {},
@@ -2688,64 +3488,101 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "rank_tenant_id_tenant_id_fk": {
           "name": "rank_tenant_id_tenant_id_fk",
           "tableFrom": "rank",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "rank_track_id_rank_track_id_fk": {
           "name": "rank_track_id_rank_track_id_fk",
           "tableFrom": "rank",
+          "tableTo": "rank_track",
           "columnsFrom": [
             "track_id"
           ],
-          "tableTo": "rank_track",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         },
         "rank_parent_rank_id_rank_id_fk": {
           "name": "rank_parent_rank_id_rank_id_fk",
           "tableFrom": "rank",
+          "tableTo": "rank",
           "columnsFrom": [
             "parent_rank_id"
           ],
-          "tableTo": "rank",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {
-        "rank_tenant_isolation": {
-          "name": "rank_tenant_isolation",
-          "as": "PERMISSIVE",
+        "rank_tenant": {
+          "name": "rank_tenant",
+          "as": "RESTRICTIVE",
           "for": "ALL",
           "to": [
             "gymcrm_app"
           ],
-          "using": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+          "using": "tenant_id = (select app_tenant())",
+          "withCheck": "tenant_id = (select app_tenant())"
+        },
+        "rank_select": {
+          "name": "rank_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_in_tenant())"
+        },
+        "rank_insert": {
+          "name": "rank_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "withCheck": "(select app_has_role(array['owner','admin']))"
+        },
+        "rank_update": {
+          "name": "rank_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin']))",
+          "withCheck": "(select app_has_role(array['owner','admin']))"
+        },
+        "rank_delete": {
+          "name": "rank_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin']))"
         }
       },
       "checkConstraints": {},
@@ -2820,51 +3657,88 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "rank_requirement_tenant_id_tenant_id_fk": {
           "name": "rank_requirement_tenant_id_tenant_id_fk",
           "tableFrom": "rank_requirement",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "rank_requirement_rank_id_rank_id_fk": {
           "name": "rank_requirement_rank_id_rank_id_fk",
           "tableFrom": "rank_requirement",
+          "tableTo": "rank",
           "columnsFrom": [
             "rank_id"
           ],
-          "tableTo": "rank",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {
-        "rank_requirement_tenant_isolation": {
-          "name": "rank_requirement_tenant_isolation",
-          "as": "PERMISSIVE",
+        "rank_requirement_tenant": {
+          "name": "rank_requirement_tenant",
+          "as": "RESTRICTIVE",
           "for": "ALL",
           "to": [
             "gymcrm_app"
           ],
-          "using": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+          "using": "tenant_id = (select app_tenant())",
+          "withCheck": "tenant_id = (select app_tenant())"
+        },
+        "rank_requirement_select": {
+          "name": "rank_requirement_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_in_tenant())"
+        },
+        "rank_requirement_insert": {
+          "name": "rank_requirement_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "withCheck": "(select app_has_role(array['owner','admin']))"
+        },
+        "rank_requirement_update": {
+          "name": "rank_requirement_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin']))",
+          "withCheck": "(select app_has_role(array['owner','admin']))"
+        },
+        "rank_requirement_delete": {
+          "name": "rank_requirement_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin']))"
         }
       },
       "checkConstraints": {},
@@ -2945,64 +3819,101 @@
             }
           ],
           "isUnique": false,
-          "with": {},
+          "concurrently": false,
           "method": "btree",
-          "concurrently": false
+          "with": {}
         }
       },
       "foreignKeys": {
         "rank_track_tenant_id_tenant_id_fk": {
           "name": "rank_track_tenant_id_tenant_id_fk",
           "tableFrom": "rank_track",
+          "tableTo": "tenant",
           "columnsFrom": [
             "tenant_id"
           ],
-          "tableTo": "tenant",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "rank_track_discipline_id_discipline_id_fk": {
           "name": "rank_track_discipline_id_discipline_id_fk",
           "tableFrom": "rank_track",
+          "tableTo": "discipline",
           "columnsFrom": [
             "discipline_id"
           ],
-          "tableTo": "discipline",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         },
         "rank_track_program_id_program_id_fk": {
           "name": "rank_track_program_id_program_id_fk",
           "tableFrom": "rank_track",
+          "tableTo": "program",
           "columnsFrom": [
             "program_id"
           ],
-          "tableTo": "program",
           "columnsTo": [
             "id"
           ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
+          "onDelete": "no action",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {
-        "rank_track_tenant_isolation": {
-          "name": "rank_track_tenant_isolation",
-          "as": "PERMISSIVE",
+        "rank_track_tenant": {
+          "name": "rank_track_tenant",
+          "as": "RESTRICTIVE",
           "for": "ALL",
           "to": [
             "gymcrm_app"
           ],
-          "using": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid",
-          "withCheck": "tenant_id = nullif(current_setting('app.tenant_id', true), '')::uuid"
+          "using": "tenant_id = (select app_tenant())",
+          "withCheck": "tenant_id = (select app_tenant())"
+        },
+        "rank_track_select": {
+          "name": "rank_track_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_in_tenant())"
+        },
+        "rank_track_insert": {
+          "name": "rank_track_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "gymcrm_app"
+          ],
+          "withCheck": "(select app_has_role(array['owner','admin']))"
+        },
+        "rank_track_update": {
+          "name": "rank_track_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin']))",
+          "withCheck": "(select app_has_role(array['owner','admin']))"
+        },
+        "rank_track_delete": {
+          "name": "rank_track_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "gymcrm_app"
+          ],
+          "using": "(select app_has_role(array['owner','admin']))"
         }
       },
       "checkConstraints": {},
@@ -3020,12 +3931,12 @@
         "movement"
       ]
     },
-    "public.staff_role": {
-      "name": "staff_role",
+    "public.gym_role": {
+      "name": "gym_role",
       "schema": "public",
       "values": [
         "owner",
-        "manager",
+        "admin",
         "front_desk",
         "coach",
         "member"
@@ -3143,10 +4054,10 @@
     }
   },
   "schemas": {},
-  "views": {},
   "sequences": {},
   "roles": {},
   "policies": {},
+  "views": {},
   "_meta": {
     "columns": {},
     "schemas": {},
