@@ -29,6 +29,55 @@
       "when": 1796443298065,
       "tag": "0003_audit_triggers",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796444708143,
+      "tag": "0004_rate_limit",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796444708693,
+      "tag": "0005_rate_limit_functions",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796444789866,
+      "tag": "0006_two_factor",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1796444974893,
+      "tag": "0007_person_sensitive",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796444975488,
+      "tag": "0008_privacy_functions",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796445388431,
+      "tag": "0009_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796445388998,
+      "tag": "0010_job_functions",
+      "breakpoints": true
     }
   ]
 }

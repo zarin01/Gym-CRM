@@ -1,6 +1,12 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useEffect } from "react";
+
+declare global {
+  interface Window {
+    turnstile?: { reset: (el?: string | HTMLElement) => void };
+  }
+}
 
 export type FormState = { error?: string; ok?: string; link?: string } | undefined;
 
@@ -14,6 +20,10 @@ export function AuthForm({
   children: React.ReactNode;
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
+  // Turnstile tokens are single use: get a fresh one after each failed submit.
+  useEffect(() => {
+    if (state?.error) window.turnstile?.reset();
+  }, [state]);
   return (
     <form action={formAction} className="space-y-4">
       {children}

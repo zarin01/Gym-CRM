@@ -8,7 +8,7 @@ import { MANAGERS, hasRole, tenantPolicies } from "./_shared.ts";
  * forgotten log call can't skip it. The app role has no insert, update or delete
  * grant here, and a trigger blocks updates and deletes even for the owner role.
  *
- *  action      insert | update | delete, or an app event like "invite.emailed"
+ *  action      insert | update | delete, or an app event like "invite.email_queued"
  *  changes     insert/delete: the row; update: { column: [old, new] } for changed columns.
  *              Secrets (token hashes, Stripe ids) are stored as "[redacted]".
  *  actorUserId the signed-in login (app.user_id), or null for system jobs and migrations

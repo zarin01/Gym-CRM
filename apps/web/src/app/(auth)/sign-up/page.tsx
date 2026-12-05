@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BotFields } from "@/components/auth/bot-fields";
 import { AuthCard, AuthForm, Field } from "@/components/auth/form";
 import { safeNext } from "@/lib/safe-next";
 import { signUp } from "../actions";
@@ -14,6 +15,7 @@ export default async function SignUpPage({ searchParams }: { searchParams: Promi
         <Field label="Full name" name="name" autoComplete="name" required />
         <Field label="Email" name="email" type="email" autoComplete="email" required />
         <Field label="Password" name="password" type="password" autoComplete="new-password" minLength={10} required />
+        <BotFields action="sign_up" />
       </AuthForm>
     </AuthCard>
   );

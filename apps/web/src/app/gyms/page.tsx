@@ -14,7 +14,7 @@ export default async function GymsPage() {
     <AuthCard
       title={gyms.length ? "Your gyms" : "Set up your gym"}
       subtitle={`Signed in as ${user.email}`}
-      footer={<form action={signOut}><button className="underline">Sign out</button></form>}
+      footer={<div className="flex justify-center gap-4"><Link href="/account/security" className="underline">Sign-in and security</Link><form action={signOut}><button className="underline">Sign out</button></form></div>}
     >
       {gyms.length > 0 && (
         <ul className="mb-6 divide-y divide-zinc-100 rounded-xl border border-zinc-200">
