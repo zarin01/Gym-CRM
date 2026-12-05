@@ -1,0 +1,14 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# Supply-chain hardening: don't run install scripts from deps unless listed here,
+# and wait a day before adopting freshly published versions.
+onlyBuiltDependencies:
+  - esbuild # drizzle-kit; postinstall only verifies its native binary
+minimumReleaseAge: 1440
+
+overrides:
+  # drizzle-kit pulls an old esbuild through @esbuild-kit (GHSA-67mh-4wv8-2f99, dev-only).
+  # Pin the patched line; drizzle-kit only uses its transform API.
+  "@esbuild-kit/core-utils>esbuild": "0.25.12"
