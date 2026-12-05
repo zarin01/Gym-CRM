@@ -31,7 +31,9 @@ const isErrorBody = (v: unknown): v is ApiErrorBody =>
 /** Typed client for /api/v1. No dependencies, works in browsers, Node and React Native. */
 export function createApiClient(opts: ApiClientOptions) {
   const doFetch = opts.fetch ?? globalThis.fetch.bind(globalThis);
-  const base = `${opts.baseUrl.replace(/\/+$/, "")}/api/${API_VERSION}`;
+  let origin = opts.baseUrl;
+  while (origin.endsWith("/")) origin = origin.slice(0, -1); // a loop, not a regex: linear on any input
+  const base = `${origin}/api/${API_VERSION}`;
 
   async function get<T>(path: string, query?: Record<string, string | undefined>): Promise<T> {
     const url = new URL(base + path);
