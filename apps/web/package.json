@@ -12,6 +12,7 @@
     "test": "node --test 'src/**/*.test.ts'"
   },
   "dependencies": {
+    "@gym/api": "workspace:*",
     "@gym/db": "workspace:*",
     "@gym/email": "workspace:*",
     "better-auth": "1.7.29",

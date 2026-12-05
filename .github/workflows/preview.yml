@@ -59,6 +59,7 @@ jobs:
           url=$(npx --yes "$VERCEL_CLI" deploy --token "$VERCEL_TOKEN" --yes \
             --env DATABASE_URL="$DATABASE_URL" \
             --env SENTRY_ENVIRONMENT=preview \
+            --env APP_VERSION="$GITHUB_SHA" \
             --meta githubCommitRef="${{ github.head_ref }}")
           echo "url=$url" >> "$GITHUB_OUTPUT"
       - name: Comment preview link

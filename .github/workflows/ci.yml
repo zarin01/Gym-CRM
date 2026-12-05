@@ -38,15 +38,15 @@ jobs:
       - name: Audit dependencies
         run: pnpm audit --audit-level moderate
       - run: pnpm lint
-      - name: Unit tests (email, error reporting)
-        run: pnpm --filter @gym/email --filter @gym/web test
+      - name: Unit tests (email, error reporting, API client, mobile launch)
+        run: pnpm --filter @gym/email --filter @gym/web --filter @gym/api --filter @gym/mobile test
       - run: pnpm typecheck
       - run: pnpm build
       - name: Create app role and migrate
         run: |
           psql "$DATABASE_OWNER_URL" -f packages/db/sql/00_roles.sql
           pnpm db:migrate
-      - name: Database tests (tenant isolation, roles, invites, audit log)
+      - name: Database tests (tenant isolation, roles, invites, audit log, seed, schedule)
         run: pnpm --filter @gym/db test
       - name: Install Playwright browser
         run: pnpm --filter @gym/web exec playwright install --with-deps chromium

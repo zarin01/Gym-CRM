@@ -9,13 +9,17 @@ apps/web          Next.js 16 (App Router) + React 19 + Tailwind 4
   /app            Member app (PWA): Today, Schedule, Progress, Account
   /dashboard      Owner/staff dashboard
   /api/auth       Better Auth
+  /api/v1         Versioned JSON API for the mobile app and integrations (docs/api.md)
+  /api/health     Uptime checks: /api/health (app) and /api/health/ready (app + database)
+apps/mobile       Future Expo app; today its launch logic on the shared client (docs/mobile.md)
+packages/api      API types + typed fetch client, zero dependencies, shared by web and mobile
 packages/db       Drizzle schema, migrations, RLS, audit log, tenant helpers, tests
 packages/email    Email templates (invite, password reset, receipt) and sending
 docs/deploy.md    Hosting, secrets, previews, backups: what to set up and how
 docs/security.md  Rate limits, 2FA, CSP, encryption, export/erase, jobs, CI scanning, GitHub settings to turn on
+docs/runbook.md   Incidents, playbooks, maintenance calendar, restore drill
+scripts/restore-drill.sh  Restores the newest backup into a throwaway Postgres and checks it
 ```
-
-An Expo app can go in `apps/mobile` later and reuse `@gym/db` types plus a REST layer.
 
 ## Run it
 
@@ -30,9 +34,10 @@ With a database:
 cp .env.example .env      # fill BETTER_AUTH_SECRET and FIELD_ENCRYPTION_KEYS
 docker compose up -d      # Postgres 16, creates the gymcrm_app role
 pnpm db:migrate
-pnpm db:seed              # 3 Lions pilot tenant
+pnpm db:seed              # 3 Lions pilot gym with fake people, classes, bookings, ranks
+                          # SEED_OWNER_EMAILS=you@example.com makes your login its owner (sign up first)
 pnpm --filter @gym/db test   # database tests (isolation, roles, invites, audit log, encryption, erasure, jobs, rate limits)
-pnpm test                 # unit tests (email, error reporting, CSP/CSRF, client IP)
+pnpm test                 # unit tests (email, error reporting, CSP/CSRF, client IP, API client, mobile launch)
 pnpm e2e                  # browser tests; needs `pnpm build` first
 pnpm lint                 # Biome
 ```
