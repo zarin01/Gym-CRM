@@ -7,7 +7,7 @@ What protects the app, where it lives, and what you need to switch on.
 These are repo settings, so they can't be set from code. Repo → **Settings**:
 
 1. **Code security** → turn on **Secret scanning** and **Push protection** (free on public repos). Push protection blocks a push that contains an API key or token.
-2. **Code security** → **Dependabot alerts** and **Dependabot security updates** on (dependency graph is on by default for public repos; Dependency review needs it).
+2. **Code security** → turn on **Dependency graph**, **Dependabot alerts** and **Dependabot security updates**. The Dependency review check fails with "Forbidden" until the dependency graph is on.
 3. **Rules → Rulesets → New branch ruleset**, target `main`:
    - Restrict deletions; Block force pushes
    - Require a pull request before merging (0 approvals is fine while you're solo)
