@@ -63,10 +63,19 @@ jobs:
             --env DATABASE_URL="$DATABASE_URL"
             --env BETTER_AUTH_URL="https://$APP_DOMAIN"
             --env APP_URL="https://$APP_DOMAIN"
-            --env SENTRY_ENVIRONMENT="$TARGET")
+            --env SENTRY_ENVIRONMENT="$TARGET"
+            --env APP_VERSION="$GITHUB_SHA")
           if [ "$TARGET" = production ]; then
             npx --yes "$VERCEL_CLI" deploy --prod "${common[@]}"
           else
             url=$(npx --yes "$VERCEL_CLI" deploy "${common[@]}")
             npx --yes "$VERCEL_CLI" alias set "$url" "$APP_DOMAIN" --token "$VERCEL_TOKEN"
           fi
+      - name: Smoke check (app up and reaching the database)
+        run: |
+          for i in 1 2 3 4 5 6; do
+            if curl -fsS --max-time 10 "https://$APP_DOMAIN/api/health/ready" | tee /dev/stderr | grep -q "\"status\":\"ok\""; then exit 0; fi
+            sleep 10
+          done
+          echo "::error::https://$APP_DOMAIN/api/health/ready is not healthy. Roll back: Vercel → Deployments → previous → Promote (docs/runbook.md)."
+          exit 1

@@ -1,0 +1,16 @@
+{
+  "name": "@gym/mobile",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@gym/api": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7"
+  }
+}

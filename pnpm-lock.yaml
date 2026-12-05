@@ -21,8 +21,21 @@ importers:
         specifier: 5.9.3
         version: 5.9.3
 
+  apps/mobile:
+    dependencies:
+      '@gym/api':
+        specifier: workspace:*
+        version: link:../../packages/api
+    devDependencies:
+      '@types/node':
+        specifier: 22.20.7
+        version: 22.20.7
+
   apps/web:
     dependencies:
+      '@gym/api':
+        specifier: workspace:*
+        version: link:../../packages/api
       '@gym/db':
         specifier: workspace:*
         version: link:../../packages/db
@@ -63,6 +76,12 @@ importers:
       tailwindcss:
         specifier: 4.3.5
         version: 4.3.5
+
+  packages/api:
+    devDependencies:
+      '@types/node':
+        specifier: 22.20.7
+        version: 22.20.7
 
   packages/db:
     dependencies:
