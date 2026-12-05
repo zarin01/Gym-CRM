@@ -1,0 +1,70 @@
+name: Deploy
+
+# main → staging automatically. Production is a manual "Run workflow" that
+# waits for approval on the `production` GitHub environment.
+# Migrations run here (owner credentials live only in GitHub), then Vercel
+# deploys with the app-role connection string. Skips until docs/deploy.md is done.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Where to deploy
+        type: choice
+        options: [staging, production]
+        default: staging
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.event.inputs.target || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.VERCEL_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.target || 'staging' }}
+    env:
+      TARGET: ${{ github.event.inputs.target || 'staging' }}
+      # Set per GitHub environment (staging / production):
+      DATABASE_OWNER_URL: ${{ secrets.DATABASE_OWNER_URL }}
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+      APP_DOMAIN: ${{ vars.APP_DOMAIN }}
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+      VERCEL_CLI: vercel@68.6.0
+    steps:
+      - uses: actions/checkout@v4
+      - name: Production only deploys from main
+        if: env.TARGET == 'production' && github.ref != 'refs/heads/main'
+        run: |
+          echo "Production deploys must run from main." >&2
+          exit 1
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Migrate
+        run: |
+          pnpm db:migrate
+          psql "$DATABASE_OWNER_URL" -v ON_ERROR_STOP=1 -f scripts/verify-app-role.sql
+      - name: Deploy to Vercel
+        run: |
+          common=(--token "$VERCEL_TOKEN" --yes
+            --env DATABASE_URL="$DATABASE_URL"
+            --env BETTER_AUTH_URL="https://$APP_DOMAIN"
+            --env APP_URL="https://$APP_DOMAIN"
+            --env SENTRY_ENVIRONMENT="$TARGET")
+          if [ "$TARGET" = production ]; then
+            npx --yes "$VERCEL_CLI" deploy --prod "${common[@]}"
+          else
+            url=$(npx --yes "$VERCEL_CLI" deploy "${common[@]}")
+            npx --yes "$VERCEL_CLI" alias set "$url" "$APP_DOMAIN" --token "$VERCEL_TOKEN"
+          fi

@@ -33,7 +33,7 @@ test.describe.serial("sign-up, gym setup and invites", () => {
     await page.getByRole("link", { name: "Team & invites" }).first().click();
     await page.getByLabel("Email").fill(coach.email);
     await page.getByLabel("Role").selectOption("coach");
-    await page.getByRole("button", { name: "Create invite link" }).click();
+    await page.getByRole("button", { name: "Send invite" }).click();
     inviteLink = await page.getByTestId("invite-link").inputValue();
     expect(inviteLink).toMatch(/\/invite\/[A-Za-z0-9_-]{43}$/);
     await expect(page.getByRole("cell", { name: coach.email })).toBeVisible();

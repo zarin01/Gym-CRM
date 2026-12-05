@@ -13,7 +13,9 @@ export function getDb(): Db {
   if (!_db) {
     const url = process.env.DATABASE_URL;
     if (!url) throw new Error("DATABASE_URL is not set");
-    _db = drizzle(postgres(url, { max: 10 }), { schema });
+    // Serverless (Vercel) uses Neon's pooled endpoint; keep per-instance connections low.
+    const max = Number(process.env.DATABASE_POOL_MAX ?? 10);
+    _db = drizzle(postgres(url, { max, prepare: process.env.DATABASE_PREPARE !== "false" }), { schema });
   }
   return _db;
 }

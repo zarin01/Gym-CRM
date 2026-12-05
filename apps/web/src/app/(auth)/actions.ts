@@ -41,3 +41,29 @@ export async function signOut() {
   await getAuth().api.signOut({ headers: await headers() });
   redirect("/sign-in");
 }
+
+export async function requestPasswordReset(_: FormState, data: FormData): Promise<FormState> {
+  const email = str(data, "email").toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: "Enter a valid email." };
+  try {
+    await getAuth().api.requestPasswordReset({ body: { email }, headers: await headers() });
+  } catch (e) {
+    // Rate limits and the like. Never reveal whether the account exists.
+    if (!(e instanceof APIError)) throw e;
+  }
+  return { ok: "If there's an account for that email, a reset link is on its way. It expires in an hour." };
+}
+
+export async function resetPassword(_: FormState, data: FormData): Promise<FormState> {
+  const token = String(data.get("token") ?? "");
+  const password = String(data.get("password") ?? "");
+  if (password.length < 10) return { error: "Use at least 10 characters for your password." };
+  if (password !== String(data.get("confirm") ?? "")) return { error: "Those passwords don't match." };
+  try {
+    await getAuth().api.resetPassword({ body: { token, newPassword: password }, headers: await headers() });
+  } catch (e) {
+    if (e instanceof APIError) return { error: "That reset link is invalid or has expired. Request a new one." };
+    throw e;
+  }
+  redirect("/sign-in?reset=1");
+}
