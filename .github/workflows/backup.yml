@@ -1,0 +1,45 @@
+name: Backup
+
+# Nightly logical backup of production, on top of Neon's point-in-time restore.
+# The dump is encrypted with a public key before it leaves the runner, so the
+# bucket (and GitHub) only ever hold ciphertext. Keep the private key offline.
+# Skips until BACKUP_BUCKET is set (see docs/deploy.md).
+
+on:
+  schedule:
+    - cron: "17 10 * * *" # ~2-3 AM Pacific
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    if: vars.BACKUP_BUCKET != ''
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      DATABASE_OWNER_URL: ${{ secrets.DATABASE_OWNER_URL }}
+      BACKUP_BUCKET: ${{ vars.BACKUP_BUCKET }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.BACKUP_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.BACKUP_SECRET_ACCESS_KEY }}
+      AWS_ENDPOINT_URL: ${{ vars.BACKUP_ENDPOINT_URL }}
+      AWS_DEFAULT_REGION: ${{ vars.BACKUP_REGION || 'auto' }}
+      PG_IMAGE: postgres:17-alpine # match the server's major version
+    steps:
+      - name: Import backup public key
+        env:
+          KEY: ${{ secrets.BACKUP_GPG_PUBLIC_KEY }}
+        run: |
+          echo "$KEY" | gpg --batch --import
+          echo "FPR=$(echo "$KEY" | gpg --batch --with-colons --import-options show-only --import | awk -F: '/^fpr/ {print $10; exit}')" >> "$GITHUB_ENV"
+      - name: Dump, encrypt, upload
+        run: |
+          set -euo pipefail
+          name="gymcrm-$(date -u +%Y-%m-%dT%H%MZ).dump.gpg"
+          docker run --rm -e DATABASE_OWNER_URL "$PG_IMAGE" \
+            sh -c 'pg_dump --format=custom --no-owner --no-privileges "$DATABASE_OWNER_URL"' \
+            | gpg --batch --yes --trust-model always --encrypt --recipient "$FPR" --output "$name"
+          test -s "$name"
+          aws s3 cp "$name" "s3://$BACKUP_BUCKET/daily/$name" --only-show-errors
+          echo "Uploaded $name ($(du -h "$name" | cut -f1))"

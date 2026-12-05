@@ -9,7 +9,9 @@ apps/web          Next.js 16 (App Router) + React 19 + Tailwind 4
   /app            Member app (PWA): Today, Schedule, Progress, Account
   /dashboard      Owner/staff dashboard
   /api/auth       Better Auth
-packages/db       Drizzle schema, migrations, RLS, tenant helpers, tests
+packages/db       Drizzle schema, migrations, RLS, audit log, tenant helpers, tests
+packages/email    Email templates (invite, password reset, receipt) and sending
+docs/deploy.md    Hosting, secrets, previews, backups: what to set up and how
 ```
 
 An Expo app can go in `apps/mobile` later and reuse `@gym/db` types plus a REST layer.
@@ -28,7 +30,8 @@ cp .env.example .env      # fill BETTER_AUTH_SECRET
 docker compose up -d      # Postgres 16, creates the gymcrm_app role
 pnpm db:migrate
 pnpm db:seed              # 3 Lions pilot tenant
-pnpm test                 # database tests (isolation, roles, invites)
+pnpm --filter @gym/db test   # database tests (isolation, roles, invites, audit log)
+pnpm test                 # unit tests (email, error reporting)
 pnpm e2e                  # browser tests; needs `pnpm build` first
 pnpm lint                 # Biome
 ```
@@ -37,7 +40,8 @@ pnpm lint                 # Biome
 
 - **Sign up / sign in** at `/sign-up` and `/sign-in` (Better Auth, email + password, sessions in our Postgres). One login can belong to many gyms.
 - **Create a gym** at `/gyms`. The creator becomes its owner.
-- **Invites** at `/g/<gym>/team`: pick an email and role, get a one-time link (7 days). Only a SHA-256 hash of the token is stored, the signed-in email must match the invite, and links work once. Email delivery comes later; for now you copy the link.
+- **Invites** at `/g/<gym>/team`: pick an email and role and we email a one-time link (7 days). The link is also shown once, to copy if the email is slow. Only a SHA-256 hash of the token is stored, the signed-in email must match the invite, and links work once.
+- **Forgot password** at `/forgot-password`: emails a one-hour, single-use link. Resetting signs you out everywhere else, and the page never says whether an email has an account.
 - **Roles:** owner, admin, front desk, coach, member. There's no "parent" role: a member who's an adult in a household can see and book for the kids in it.
 
 | | Owner | Admin | Front desk | Coach | Member / parent |
@@ -52,6 +56,21 @@ pnpm lint                 # Biome
 | Ranks | ✓ | ✓ | read | record | own |
 
 These rules live in two places on purpose: `packages/db/src/permissions.ts` (what the app shows and allows) and Postgres RLS policies in `packages/db/src/schema` (what the database will return). If the app ever gets it wrong, the database still won't hand over another person's or gym's rows.
+
+## Email
+
+Templates live in `packages/email` as plain functions (no template engine). `pnpm --filter @gym/email preview` writes them to HTML files to look at.
+
+Locally and in tests nothing is sent: `EMAIL_TRANSPORT=log` (the default) prints each email in the terminal, reset links included. With `EMAIL_TRANSPORT=resend` it posts to Resend's API, but outside production it refuses unless `EMAIL_REDIRECT_TO` is set, and then every email goes to that one inbox. So staging and previews can't email real members.
+
+## Audit log and errors
+
+- Every insert, update and delete on a gym table is written to `audit_log` by a Postgres trigger, with the signed-in user, the database role and the changed columns (old → new). App code can't skip it. Secrets (anything named like token, secret or password) are stored as `[redacted]`.
+- It's append-only: the app role can only read it (owners and admins of that gym, via RLS), and a trigger blocks update, delete and truncate even for the database owner.
+- App events that aren't row changes (like `invite.emailed`) go through `recordEvent(tx, "area.action")`.
+- New gym tables must call `select app_audit_attach('table_name')` in their migration. A test fails if one is missed.
+- Owners and admins see it at `/g/<gym>/activity`.
+- Server and browser errors go to Sentry when `SENTRY_DSN` is set, without the Sentry SDK. See `docs/deploy.md`.
 
 ## Tenant isolation
 
@@ -79,4 +98,10 @@ Dev only: typescript, turbo, tailwindcss, drizzle-kit, @biomejs/biome (lint, one
 
 Supply-chain settings (`pnpm-workspace.yaml`, `.npmrc`): exact versions, install scripts blocked except esbuild, new versions must be 24h old before install, `pnpm audit` in CI, weekly Dependabot.
 
-CI (`.github/workflows/ci.yml`) runs on every PR: audit, lint, typecheck, build, migrations on a fresh Postgres, database tests, then browser tests.
+CI (`.github/workflows/ci.yml`) runs on every PR: audit, lint, unit tests, typecheck, build, migrations on a fresh Postgres, database tests, then browser tests.
+
+No new runtime dependencies for email or error monitoring: Resend and Sentry are called with `fetch`, which saves ~100 packages compared with their SDKs. Deploy workflows use only `curl`, `jq`, `psql` and a pinned Vercel CLI run through `npx`, no third-party GitHub Actions beyond checkout, pnpm and Node setup.
+
+## Deploying
+
+See [docs/deploy.md](docs/deploy.md): Vercel + Neon, a preview URL and database branch for every PR, staging on merge, production on approval, nightly encrypted backups.
