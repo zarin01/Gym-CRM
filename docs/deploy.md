@@ -67,6 +67,11 @@ Previews branch from staging, not production, so real member data never ends up 
 | `EMAIL_REDIRECT_TO` | *(leave empty)* | your test inbox |
 | `SENTRY_DSN` | from Sentry | same |
 | `DATABASE_POOL_MAX` | `5` | `5` |
+| `FIELD_ENCRYPTION_KEYS` | `1:` + `openssl rand -base64 32` | the **staging** key (previews copy staging data) |
+| `CRON_SECRET` | `openssl rand -hex 32` (Vercel Cron sends it to `/api/jobs/run`) | a different value |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | from Cloudflare Turnstile (free) | Cloudflare's test keys, or leave empty |
+
+Keep a copy of each `FIELD_ENCRYPTION_KEYS` value in your password manager. Losing it means losing every member's medical notes and emergency contacts, and backups can't help (they hold ciphertext). Rotating keys: see `docs/security.md`.
 
 `DATABASE_URL`, `BETTER_AUTH_URL`, `APP_URL` and `SENTRY_ENVIRONMENT` are passed per deploy by the workflows, so don't set them in Vercel.
 

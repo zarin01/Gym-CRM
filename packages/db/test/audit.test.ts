@@ -54,7 +54,7 @@ describe("audit log", { skip }, () => {
   test("every gym table has the audit trigger", async () => {
     const missing = await owner<{ t: string }[]>`
       select c.relname as t from pg_class c join pg_namespace n on n.oid = c.relnamespace
-      where n.nspname = 'public' and c.relkind = 'r' and c.relname <> 'audit_log'
+      where n.nspname = 'public' and c.relkind = 'r' and c.relname not in ('audit_log', 'job') -- job: queue plumbing, too busy to log
         and (c.relname = 'tenant' or exists (select 1 from information_schema.columns
              where table_schema = 'public' and table_name = c.relname and column_name = 'tenant_id'))
         and not exists (select 1 from pg_trigger g where g.tgrelid = c.oid and g.tgname = 'audit')`;

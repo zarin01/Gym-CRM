@@ -3,7 +3,7 @@ import type { Tx } from "./client.ts";
 import { auditLog } from "./schema/audit.ts";
 
 /**
- * Record an app event that isn't a row change, e.g. "invite.emailed" or "people.exported".
+ * Record an app event that isn't a row change, e.g. "invite.email_queued" or "people.exported".
  * Row inserts, updates and deletes are logged by Postgres triggers automatically.
  * The gym and user come from the transaction context (withContext), not from arguments.
  */

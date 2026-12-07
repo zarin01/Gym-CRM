@@ -3,6 +3,7 @@
 import { redirect } from "next/navigation";
 import { acceptInvite, GymError } from "@gym/db";
 import type { FormState } from "@/components/auth/form";
+import { checkLimits, requestIp } from "@/lib/rate-limit";
 import { requireUser } from "@/lib/tenant-context";
 
 const messages: Record<string, string> = {
@@ -12,6 +13,8 @@ const messages: Record<string, string> = {
 
 export async function acceptInviteAction(token: string, _: FormState): Promise<FormState> {
   const user = await requireUser(`/invite/${token}`);
+  const blocked = await checkLimits([["inviteAcceptIp", await requestIp()]]);
+  if (blocked) return { error: blocked };
   let slug: string;
   try {
     slug = (await acceptInvite(user.id, token)).slug;

@@ -4,8 +4,9 @@ import { and, eq, invitableRoles, INVITE_TTL_DAYS, newInviteToken, recordEvent, 
 import { inviteEmail } from "@gym/email";
 import { revalidatePath } from "next/cache";
 import type { FormState } from "@/components/auth/form";
-import { deliver } from "@/lib/email";
-import { appUrl, asGym, getSession } from "@/lib/tenant-context";
+import { kickJobs, queueEmail } from "@/lib/jobs";
+import { checkLimits } from "@/lib/rate-limit";
+import { appUrl, asGym, getSession, gymContext } from "@/lib/tenant-context";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -13,9 +14,14 @@ export async function createInvite(slug: string, _: FormState, data: FormData): 
   const email = String(data.get("email") ?? "").trim().toLowerCase();
   const role = String(data.get("role") ?? "") as Role;
   if (!EMAIL_RE.test(email) || email.length > 254) return { error: "Enter a valid email." };
+  const ctx = await gymContext(slug);
+  const blocked = await checkLimits([["inviteUser", ctx.userId], ["inviteGym", ctx.tenantId]]);
+  if (blocked) return { error: blocked };
   const { token, tokenHash } = newInviteToken();
+  const link = `${appUrl()}/invite/${token}`;
+  const inviterName = (await getSession())?.user.name;
   const created = await asGym(slug, "member.invite", async (tx, ctx) => {
-    if (!invitableRoles(ctx.roles).includes(role)) return null;
+    if (!invitableRoles(ctx.roles).includes(role)) return false;
     const [inv] = await tx
       .insert(schema.invite)
       .values({
@@ -28,31 +34,25 @@ export async function createInvite(slug: string, _: FormState, data: FormData): 
       })
       .returning({ id: schema.invite.id });
     const [gym] = await tx.select({ name: schema.tenant.name }).from(schema.tenant).where(eq(schema.tenant.id, ctx.tenantId));
-    return { inviteId: inv!.id, gymName: gym?.name ?? "your gym" };
+    // Queued in the same transaction as the invite: both happen or neither does.
+    // The job retries if the email provider is down and alerts if it never sends.
+    await queueEmail(
+      tx,
+      {
+        ...inviteEmail({ gymName: gym?.name ?? "your gym", inviterName, roleLabel: roleLabels[role], url: link, expiresInDays: INVITE_TTL_DAYS }),
+        to: email,
+        tags: { kind: "invite" },
+      },
+      `invite:${inv!.id}`,
+    );
+    await recordEvent(tx, "invite.email_queued", { table: "invite", rowId: inv!.id });
+    return true;
   });
   if (!created) return { error: "You can't invite someone with that role." };
-
-  // Send after the invite is committed, outside the transaction.
-  const link = `${appUrl()}/invite/${token}`;
-  const emailed = await deliver({
-    ...inviteEmail({
-      gymName: created.gymName,
-      inviterName: (await getSession())?.user.name,
-      roleLabel: roleLabels[role],
-      url: link,
-      expiresInDays: INVITE_TTL_DAYS,
-    }),
-    to: email,
-    tags: { kind: "invite" },
-    idempotencyKey: `invite:${created.inviteId}`,
-  });
-  if (emailed) await asGym(slug, "member.invite", (tx) => recordEvent(tx, "invite.emailed", { table: "invite", rowId: created.inviteId }));
+  kickJobs();
   revalidatePath(`/g/${slug}/team`);
   // The link is still shown once, in case the email is slow or lands in spam.
-  return {
-    ok: emailed ? `Invite emailed to ${email}.` : `Invite created for ${email}, but the email didn't send. Share the link instead.`,
-    link,
-  };
+  return { ok: `Invite sent to ${email}.`, link };
 }
 
 export async function revokeInvite(slug: string, inviteId: string) {

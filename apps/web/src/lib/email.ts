@@ -1,18 +1,15 @@
 import "server-only";
-import { type Email, sendEmail } from "@gym/email";
-import { reportError } from "./observability/sentry";
+import { getDb } from "@gym/db";
+import type { Email } from "@gym/email";
+import { kickJobs, queueEmail } from "./jobs";
 
 /**
- * Send a transactional email. Returns false instead of throwing, so a mail
- * outage never breaks the action that triggered it; failures go to Sentry.
+ * Send a transactional email through the job queue: retried with backoff if
+ * the provider is down, and reported to Sentry if it finally fails.
+ * For emails tied to a database change, call queueEmail(tx, ...) inside that
+ * transaction instead, then kickJobs().
  */
-export async function deliver(email: Email): Promise<boolean> {
-  try {
-    await sendEmail(email);
-    return true;
-  } catch (e) {
-    const err = e instanceof Error ? e : new Error(String(e));
-    await reportError({ platform: "node", type: err.name, message: err.message, stack: err.stack, tags: { area: "email", kind: email.tags?.kind ?? "unknown" } });
-    return false;
-  }
+export async function deliver(email: Email, key?: string): Promise<void> {
+  await queueEmail(getDb(), email, key);
+  kickJobs();
 }
