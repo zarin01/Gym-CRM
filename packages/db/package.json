@@ -19,7 +19,7 @@
     "postgres": "4.2.0"
   },
   "devDependencies": {
-    "@types/node": "22.20.7",
+    "@types/node": "26.6.11",
     "drizzle-kit": "0.31.11"
   }
 }
