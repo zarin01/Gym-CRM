@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { setUpTwoFactor } from "./helpers";
 
 const run = Date.now().toString(36);
 const owner = { name: "Olive Owner", email: `owner-${run}@example.com`, password: "correct-horse-battery" };
@@ -27,6 +28,9 @@ test.describe.serial("sign-up, gym setup and invites", () => {
     await page.getByLabel("Gym name").fill("E2E Muay Thai");
     await page.getByLabel("Web address").fill(slug);
     await page.getByRole("button", { name: "Create gym" }).click();
+    // Owners must turn on two-step sign-in before they get in.
+    await setUpTwoFactor(page, owner.password);
+    await page.getByRole("link", { name: "Continue to your gym" }).click();
     await expect(page).toHaveURL(new RegExp(`/g/${slug}$`));
     await expect(page.getByText("You're signed in as Owner")).toBeVisible();
 

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BotFields } from "@/components/auth/bot-fields";
 import { AuthCard, AuthForm, Field } from "@/components/auth/form";
 import { safeNext } from "@/lib/safe-next";
 import { signIn } from "../actions";
@@ -15,6 +16,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
         <input type="hidden" name="next" value={next} />
         <Field label="Email" name="email" type="email" autoComplete="email" required />
         <Field label="Password" name="password" type="password" autoComplete="current-password" required />
+        <BotFields action="sign_in" />
         <p className="-mt-2 text-right text-xs"><Link href="/forgot-password" className="text-zinc-500 hover:text-zinc-900">Forgot password?</Link></p>
       </AuthForm>
     </AuthCard>

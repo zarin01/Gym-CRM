@@ -17,6 +17,7 @@ export default async function GymLayout({ children, params }: { children: React.
             {can(ctx.roles, "audit.view") && <Link href={`/g/${slug}/activity`}>Activity</Link>}
           </nav>
           <span className="ml-auto text-xs text-zinc-500">{ctx.roles.map((r) => roleLabels[r]).join(", ")}</span>
+          <Link href="/account/security" className="text-sm text-zinc-500 hover:text-zinc-900">Security</Link>
           <form action={signOut}><button className="text-sm text-zinc-500 hover:text-zinc-900">Sign out</button></form>
         </div>
       </header>

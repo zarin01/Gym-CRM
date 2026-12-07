@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { BotFields } from "@/components/auth/bot-fields";
 import { AuthCard, AuthForm, Field } from "@/components/auth/form";
 import { requestPasswordReset } from "../actions";
 
@@ -13,6 +14,7 @@ export default function ForgotPasswordPage() {
     >
       <AuthForm action={requestPasswordReset} submit="Email me a reset link">
         <Field label="Email" name="email" type="email" autoComplete="email" required />
+        <BotFields action="password_reset" />
       </AuthForm>
     </AuthCard>
   );

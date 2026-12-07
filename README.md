@@ -12,6 +12,7 @@ apps/web          Next.js 16 (App Router) + React 19 + Tailwind 4
 packages/db       Drizzle schema, migrations, RLS, audit log, tenant helpers, tests
 packages/email    Email templates (invite, password reset, receipt) and sending
 docs/deploy.md    Hosting, secrets, previews, backups: what to set up and how
+docs/security.md  Rate limits, 2FA, CSP, encryption, export/erase, jobs, CI scanning, GitHub settings to turn on
 ```
 
 An Expo app can go in `apps/mobile` later and reuse `@gym/db` types plus a REST layer.
@@ -26,12 +27,12 @@ pnpm dev                  # http://localhost:3000  (mockups need no database)
 With a database:
 
 ```bash
-cp .env.example .env      # fill BETTER_AUTH_SECRET
+cp .env.example .env      # fill BETTER_AUTH_SECRET and FIELD_ENCRYPTION_KEYS
 docker compose up -d      # Postgres 16, creates the gymcrm_app role
 pnpm db:migrate
 pnpm db:seed              # 3 Lions pilot tenant
-pnpm --filter @gym/db test   # database tests (isolation, roles, invites, audit log)
-pnpm test                 # unit tests (email, error reporting)
+pnpm --filter @gym/db test   # database tests (isolation, roles, invites, audit log, encryption, erasure, jobs, rate limits)
+pnpm test                 # unit tests (email, error reporting, CSP/CSRF, client IP)
 pnpm e2e                  # browser tests; needs `pnpm build` first
 pnpm lint                 # Biome
 ```
@@ -67,10 +68,14 @@ Locally and in tests nothing is sent: `EMAIL_TRANSPORT=log` (the default) prints
 
 - Every insert, update and delete on a gym table is written to `audit_log` by a Postgres trigger, with the signed-in user, the database role and the changed columns (old → new). App code can't skip it. Secrets (anything named like token, secret or password) are stored as `[redacted]`.
 - It's append-only: the app role can only read it (owners and admins of that gym, via RLS), and a trigger blocks update, delete and truncate even for the database owner.
-- App events that aren't row changes (like `invite.emailed`) go through `recordEvent(tx, "area.action")`.
+- App events that aren't row changes (like `invite.email_queued`) go through `recordEvent(tx, "area.action")`.
 - New gym tables must call `select app_audit_attach('table_name')` in their migration. A test fails if one is missed.
 - Owners and admins see it at `/g/<gym>/activity`.
 - Server and browser errors go to Sentry when `SENTRY_DSN` is set, without the Sentry SDK. See `docs/deploy.md`.
+
+## Security
+
+Rate limits and bot checks on every auth form, required 2FA for owners and admins, a device list with remote sign-out, nonce-based CSP, CSRF checks, encrypted medical notes and emergency contacts, member data export and erasure, and a retrying job queue for email. Details and the GitHub settings to switch on: [docs/security.md](docs/security.md).
 
 ## Tenant isolation
 

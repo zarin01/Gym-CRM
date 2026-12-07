@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { setUpTwoFactor, signIn } from "./helpers";
 import { lastEmailTo } from "./outbox";
 
 const run = Date.now().toString(36);
@@ -6,6 +7,7 @@ const owner = { name: "Rita Reset", email: `rita-${run}@example.com`, password: 
 const slug = `audit-${run}`;
 
 test.describe.serial("emails and activity log", () => {
+  let secret = "";
   test("owner signs up, creates a gym and sends an invite email", async ({ page }) => {
     await page.goto("/sign-up");
     await page.getByLabel("Full name").fill(owner.name);
@@ -15,6 +17,8 @@ test.describe.serial("emails and activity log", () => {
     await page.getByLabel("Gym name").fill("Audit Muay Thai");
     await page.getByLabel("Web address").fill(slug);
     await page.getByRole("button", { name: "Create gym" }).click();
+    secret = await setUpTwoFactor(page, owner.password);
+    await page.getByRole("link", { name: "Continue to your gym" }).click();
     await expect(page).toHaveURL(new RegExp(`/g/${slug}$`));
 
     const invitee = `kid-parent-${run}@example.com`;
@@ -22,7 +26,7 @@ test.describe.serial("emails and activity log", () => {
     await page.getByLabel("Email").fill(invitee);
     await page.getByLabel("Role").selectOption("member");
     await page.getByRole("button", { name: "Send invite" }).click();
-    await expect(page.getByText(`Invite emailed to ${invitee}.`)).toBeVisible();
+    await expect(page.getByText(`Invite sent to ${invitee}.`)).toBeVisible();
     const link = await page.getByTestId("invite-link").inputValue();
 
     const mail = await lastEmailTo(invitee);
@@ -32,14 +36,11 @@ test.describe.serial("emails and activity log", () => {
   });
 
   test("the activity log shows the invite and who sent it", async ({ page }) => {
-    await page.goto("/sign-in");
-    await page.getByLabel("Email").fill(owner.email);
-    await page.getByLabel("Password").fill(owner.password);
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await signIn(page, owner.email, owner.password, secret);
     await expect(page).toHaveURL(/\/gyms$/);
     await page.goto(`/g/${slug}/activity`);
     await expect(page.getByText("Added Invite")).toBeVisible();
-    await expect(page.getByText("invite.emailed")).toBeVisible();
+    await expect(page.getByText("invite.email_queued")).toBeVisible();
     await expect(page.getByRole("cell", { name: owner.name }).first()).toBeVisible();
     // The gym creation itself was logged too.
     await expect(page.getByText("Added Gym settings")).toBeVisible();
@@ -70,9 +71,7 @@ test.describe.serial("emails and activity log", () => {
     await page.getByRole("button", { name: "Sign in" }).click();
     await expect(page.getByText("Email or password is incorrect.")).toBeVisible();
 
-    await page.getByLabel("Email").fill(owner.email); // React resets the form after a failed submit
-    await page.getByLabel("Password").fill("brand-new-password");
-    await page.getByRole("button", { name: "Sign in" }).click();
+    await signIn(page, owner.email, "brand-new-password", secret);
     await expect(page).toHaveURL(/\/gyms$/);
 
     // The link works once.
