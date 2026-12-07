@@ -7,7 +7,7 @@ const labels: Record<Role, string> = { owner: "Owner", admin: "Admin", front_des
 
 export function InviteForm({ action, roles }: { action: (s: FormState, d: FormData) => Promise<FormState>; roles: Role[] }) {
   return (
-    <AuthForm action={action} submit="Create invite link">
+    <AuthForm action={action} submit="Send invite">
       <Field label="Email" name="email" type="email" placeholder="coach@example.com" required />
       <label className="block">
         <span className="mb-1 block text-sm font-medium text-zinc-700">Role</span>

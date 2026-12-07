@@ -1,0 +1,85 @@
+name: Preview
+
+# Every PR gets its own database branch (copied from staging) and its own
+# Vercel preview URL, posted as a PR comment. Both are deleted when the PR closes.
+# Skips quietly until the Neon and Vercel settings in docs/deploy.md exist.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, closed]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+  NEON_PROJECT_ID: ${{ vars.NEON_PROJECT_ID }}
+  NEON_DATABASE: ${{ vars.NEON_DATABASE }}
+  NEON_OWNER_ROLE: ${{ vars.NEON_OWNER_ROLE }}
+  APP_DB_PASSWORD: ${{ secrets.STAGING_APP_DB_PASSWORD }}
+  VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+  VERCEL_ORG_ID: ${{ vars.VERCEL_ORG_ID }}
+  VERCEL_PROJECT_ID: ${{ vars.VERCEL_PROJECT_ID }}
+  VERCEL_CLI: vercel@68.6.0
+  BRANCH: preview/pr-${{ github.event.pull_request.number }}
+
+jobs:
+  deploy:
+    # Forks get no secrets, so no previews for them.
+    if: >-
+      github.event.action != 'closed' && vars.NEON_PROJECT_ID != '' && vars.VERCEL_PROJECT_ID != '' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Database branch from staging
+        run: |
+          scripts/neon.sh ensure-branch "$BRANCH" staging
+          scripts/neon.sh urls "$BRANCH"
+      - name: Migrate
+        run: |
+          pnpm db:migrate
+          psql "$DATABASE_OWNER_URL" -v ON_ERROR_STOP=1 -f scripts/verify-app-role.sql
+      - name: Deploy to Vercel
+        id: vercel
+        run: |
+          url=$(npx --yes "$VERCEL_CLI" deploy --token "$VERCEL_TOKEN" --yes \
+            --env DATABASE_URL="$DATABASE_URL" \
+            --env SENTRY_ENVIRONMENT=preview \
+            --meta githubCommitRef="${{ github.head_ref }}")
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Comment preview link
+        env:
+          GH_TOKEN: ${{ github.token }}
+          URL: ${{ steps.vercel.outputs.url }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          marker='<!-- preview-link -->'
+          body="$marker
+          **Preview:** $URL
+          Database: Neon branch \`$BRANCH\` (copy of staging). Emails are redirected, never sent to real members."
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" --jq "[.[] | select(.body | startswith(\"$marker\"))][0].id // empty")
+          if [ -n "$existing" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$existing" -f body="$body" > /dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" > /dev/null
+          fi
+
+  cleanup:
+    if: github.event.action == 'closed' && vars.NEON_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Delete database branch
+        run: scripts/neon.sh delete-branch "$BRANCH"

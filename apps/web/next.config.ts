@@ -11,7 +11,7 @@ const securityHeaders = [
 const config: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
-  transpilePackages: ["@gym/db"],
+  transpilePackages: ["@gym/db", "@gym/email"],
   async headers() {
     // Website embeds (calendar, pricing, trial form) will live under /embed and
     // get their own frame-ancestors rule later. Everything else can't be framed.
