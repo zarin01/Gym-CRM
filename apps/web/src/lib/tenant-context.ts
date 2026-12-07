@@ -47,6 +47,4 @@ export async function asGym<T>(slug: string, permission: Permission, fn: (tx: Tx
   return withContext({ tenantId: ctx.tenantId, userId: ctx.userId }, (tx) => fn(tx, ctx));
 }
 
-export function appUrl() {
-  return process.env.APP_URL ?? process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
-}
+export { appUrl } from "./app-url";

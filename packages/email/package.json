@@ -1,0 +1,17 @@
+{
+  "name": "@gym/email",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test test/*.test.ts",
+    "preview": "node src/preview.ts"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7"
+  }
+}
