@@ -11,6 +11,6 @@
     "test": "node --test test/*.test.ts"
   },
   "devDependencies": {
-    "@types/node": "22.20.7"
+    "@types/node": "26.6.11"
   }
 }
