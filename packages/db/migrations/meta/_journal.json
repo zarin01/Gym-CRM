@@ -15,6 +15,20 @@
       "when": 1796434156132,
       "tag": "0001_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796443297520,
+      "tag": "0002_audit_log",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1796443298065,
+      "tag": "0003_audit_triggers",
+      "breakpoints": true
     }
   ]
 }
