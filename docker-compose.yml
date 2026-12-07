@@ -1,0 +1,13 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: gymcrm_owner
+      POSTGRES_PASSWORD: change-me
+      POSTGRES_DB: gymcrm
+    ports: ["5432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./packages/db/sql/00_roles.sql:/docker-entrypoint-initdb.d/00_roles.sql:ro
+volumes:
+  pgdata:

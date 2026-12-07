@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+/* Class-based dark mode so the member app can offer a toggle. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+  Brand tokens. These are per-gym later (tenant branding in Settings),
+  so components use brand-* names, never raw reds.
+*/
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --color-brand-50: #fef2f2;
+  --color-brand-100: #fee2e2;
+  --color-brand-500: #dc2626;
+  --color-brand-600: #b91c1c;
+  --color-brand-700: #991b1b;
+  --color-gold-400: #fbbf24;
+  --color-gold-500: #f59e0b;
+}
+
+html { -webkit-tap-highlight-color: transparent; }
+body { @apply bg-zinc-50 text-zinc-900 antialiased; }
+
+@keyframes pop { 0% { transform: scale(.9); opacity: 0 } 100% { transform: scale(1); opacity: 1 } }
+.animate-pop { animation: pop .25s ease-out; }
