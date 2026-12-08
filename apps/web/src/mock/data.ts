@@ -37,6 +37,9 @@ export type Profile = {
   totalClasses: number;
   history: { date: string; label: string }[];
   coachNote?: string;
+  /** Days trained this week, 0 = Mon. Mock "today" is Friday (4). */
+  thisWeek: number[];
+  coach: string;
 };
 
 export const household: { parentId: string; profiles: Profile[] } = {
@@ -59,6 +62,8 @@ export const household: { parentId: string; profiles: Profile[] } = {
         { date: "Aug 19, 2025", label: "Joined 3 Lions" },
       ],
       coachNote: "Great teep. Keep your guard up on the way out of combos.",
+      thisWeek: [0, 2],
+      coach: "Kru Dan",
     },
     {
       id: "leo",
@@ -77,6 +82,8 @@ export const household: { parentId: string; profiles: Profile[] } = {
         { date: "Aug 12, 2026", label: "Promoted to Yellow" },
       ],
       coachNote: "Leo is ready for his next stripe, 2 classes to go!",
+      thisWeek: [1, 3],
+      coach: "Coach Priya",
     },
     {
       id: "ava",
@@ -91,6 +98,8 @@ export const household: { parentId: string; profiles: Profile[] } = {
       streakWeeks: 3,
       totalClasses: 188,
       history: [{ date: "Nov 18, 2026", label: "Promoted to Green" }],
+      thisWeek: [1],
+      coach: "Coach Priya",
     },
   ],
 };
@@ -132,6 +141,8 @@ export const memberAccount = {
   price: "$389 / month",
   renews: "Dec 18, 2026",
   card: "Visa ending 4242",
+  cardLast4: "4242",
+  memberSince: "Aug 2025",
   punchCredits: 0,
   invoices: [
     { date: "Nov 18, 2026", amount: "$389.00", status: "Paid" },

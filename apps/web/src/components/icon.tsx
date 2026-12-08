@@ -27,6 +27,12 @@ const paths: Record<string, string> = {
   bag: "M6 7h12l1 14H5zM9 7a3 3 0 0 1 6 0",
   pause: "M8 5v14M16 5v14",
   arrowUp: "M12 19V5M5 12l7-7 7 7",
+  x: "M6 6l12 12M18 6 6 18",
+  clock: "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 7v5l3 2",
+  lock: "M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4",
+  logout: "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10",
+  receipt: "M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6",
+  sparkle: "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 17l.7 1.8 1.8.7-1.8.7L19 22l-.7-1.8-1.8-.7 1.8-.7z",
 };
 
 export type IconName = keyof typeof paths;

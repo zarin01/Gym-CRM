@@ -21,7 +21,7 @@ const key = (p: string, c: string) => `${p}:${c}`;
 /** Mockup-only client state. Real data comes from server actions through asTenantUser(). */
 export function MemberStateProvider({ children }: { children: React.ReactNode }) {
   const [profileId, setProfileId] = useState(household.parentId);
-  const [dark, setDark] = useState(true);
+  const [dark, setDark] = useState(false);
   const [bookings, setBookings] = useState(() => new Set([key("maya", "c3"), key("leo", "c2"), key("ava", "c2")]));
   const [checked, setChecked] = useState(() => new Set<string>());
 

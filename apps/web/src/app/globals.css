@@ -23,3 +23,12 @@ body { @apply bg-zinc-50 text-zinc-900 antialiased; }
 
 @keyframes pop { 0% { transform: scale(.9); opacity: 0 } 100% { transform: scale(1); opacity: 1 } }
 .animate-pop { animation: pop .25s ease-out; }
+
+/* Member app sheets */
+@keyframes sheet { 0% { transform: translateY(100%) } 100% { transform: translateY(0) } }
+@keyframes fade { 0% { opacity: 0 } 100% { opacity: 1 } }
+.animate-sheet { animation: sheet .28s cubic-bezier(.2,.9,.3,1); }
+.animate-fade { animation: fade .2s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .animate-pop, .animate-sheet, .animate-fade { animation: none; }
+}
