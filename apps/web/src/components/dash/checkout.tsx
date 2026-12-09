@@ -14,8 +14,9 @@ type Customer = { id: string; name: string; detail: string; cardOnFile: boolean 
 type Method = "card_on_file" | "reader" | "cash";
 export type Sale = { id: string; at: Date; customer: string; lines: Line[]; total: number; method: Method };
 
+type OpenOpts = { tab?: "passes" | "shop"; add?: string; personId?: string };
 type Ctx = {
-  open: (opts?: { tab?: "passes" | "shop"; add?: string }) => void;
+  open: (opts?: OpenOpts) => void;
   stock: Record<string, number>;
   sales: Sale[];
 };
@@ -28,10 +29,10 @@ export function useCheckout() {
 }
 
 export function CheckoutProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<null | { tab: "passes" | "shop"; add?: string }>(null);
+  const [state, setState] = useState<null | { tab: "passes" | "shop"; add?: string; personId?: string }>(null);
   const [stock, setStock] = useState<Record<string, number>>(() => Object.fromEntries(seedInventory.map((p) => [p.sku, p.onHand])));
   const [sales, setSales] = useState<Sale[]>([]);
-  const open = useCallback((opts?: { tab?: "passes" | "shop"; add?: string }) => setState({ tab: opts?.tab ?? "passes", add: opts?.add }), []);
+  const open = useCallback((opts?: OpenOpts) => setState({ tab: opts?.tab ?? "passes", add: opts?.add, personId: opts?.personId }), []);
 
   // "C" opens checkout from anywhere, unless you're typing.
   useEffect(() => {
@@ -54,6 +55,7 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
         <CheckoutPanel
           initialTab={state.tab}
           initialAdd={state.add}
+          initialPerson={state.personId}
           stock={stock}
           onClose={() => setState(null)}
           onSold={(sale) => {
@@ -121,7 +123,21 @@ function lineFromProduct(p: Product): Line {
   return { key: p.sku, name: p.name, unit: p.price, qty: 1, taxable: true, kind: "product", sku: p.sku, needsPerson: false };
 }
 
-function CheckoutPanel({ initialTab, initialAdd, stock, onClose, onSold }: { initialTab: "passes" | "shop"; initialAdd?: string; stock: Record<string, number>; onClose: () => void; onSold: (s: Sale) => void }) {
+/** Mock rule: members whose card isn't failing have one on file. */
+export function customerFor(id: string): Customer | null {
+  const p = people.find((x) => x.id === id);
+  if (!p) return null;
+  return { id: p.id, name: p.name, detail: p.plan === "—" ? p.stage : p.plan, cardOnFile: p.stage === "member" && p.status !== "failed_payment" };
+}
+
+function CheckoutPanel({
+  initialTab,
+  initialAdd,
+  initialPerson,
+  stock,
+  onClose,
+  onSold,
+}: { initialTab: "passes" | "shop"; initialAdd?: string; initialPerson?: string; stock: Record<string, number>; onClose: () => void; onSold: (s: Sale) => void }) {
   const [tab, setTab] = useState(initialTab);
   const [q, setQ] = useState("");
   const [lines, setLines] = useState<Line[]>(() => {
@@ -129,8 +145,8 @@ function CheckoutPanel({ initialTab, initialAdd, stock, onClose, onSold }: { ini
     const prod = seedInventory.find((x) => x.sku === initialAdd);
     return pass ? [lineFromPass(pass)] : prod ? [lineFromProduct(prod)] : [];
   });
-  const [customer, setCustomer] = useState<Customer | null>(null);
-  const [method, setMethod] = useState<Method>("reader");
+  const [customer, setCustomer] = useState<Customer | null>(() => (initialPerson ? customerFor(initialPerson) : null));
+  const [method, setMethod] = useState<Method>(() => (initialPerson && customerFor(initialPerson)?.cardOnFile ? "card_on_file" : "reader"));
   const [stage, setStage] = useState<"cart" | "charging" | "done">("cart");
   const [done, setDone] = useState<Sale | null>(null);
 
@@ -337,7 +353,7 @@ function CustomerPicker({ value, onChange, required }: { value: Customer | null;
           {matches.map((p) => (
             <li key={p.id}>
               <button
-                onClick={() => onChange({ id: p.id, name: p.name, detail: p.plan === "—" ? p.stage : p.plan, cardOnFile: p.stage === "member" && p.status !== "failed_payment" })}
+                onClick={() => onChange(customerFor(p.id))}
                 className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-zinc-50"
               >
                 <span className="font-medium">{p.name}</span>

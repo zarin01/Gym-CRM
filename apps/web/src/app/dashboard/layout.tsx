@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Icon } from "@/components/icon";
 import { CheckoutButton, CheckoutProvider } from "@/components/dash/checkout";
 import { MobileNav, Sidebar } from "@/components/dash/sidebar";
@@ -19,9 +20,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </label>
           <div className="ml-auto flex items-center gap-2">
             <CheckoutButton />
-            <button className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700">
+            <Link href="/dashboard/desk" className="inline-flex items-center gap-1.5 rounded-lg bg-brand-600 px-3 py-2 text-sm font-semibold text-white hover:bg-brand-700">
               <Icon name="check" className="h-4 w-4" /> Front desk check-in
-            </button>
+            </Link>
           </div>
           <span className="flex h-8 w-8 items-center justify-center rounded-full bg-zinc-900 text-xs font-semibold text-white">OW</span>
         </header>
