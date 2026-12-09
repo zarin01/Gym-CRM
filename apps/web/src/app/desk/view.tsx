@@ -245,7 +245,7 @@ function SessionItem({ s, active, nowIso, fmt }: { s: DeskSession; active: boole
         aria-current={active ? "true" : undefined}
         className={`flex gap-3 border-b border-l-4 border-b-zinc-200 px-3 py-3 ${active ? "border-l-brand-600 bg-white" : "border-l-transparent hover:bg-white"} ${state === "done" && !active ? "opacity-55" : ""}`}
       >
-        <div className="w-16 shrink-0">
+        <div className="w-[4.75rem] shrink-0 whitespace-nowrap">
           <p className="text-sm font-semibold tabular-nums">{fmt(s.startsAt)}</p>
           {state === "now" && <p className="mt-0.5 text-[11px] font-bold tracking-wider text-brand-600 uppercase">Now</p>}
           {state === "done" && <p className="mt-0.5 text-[11px] text-zinc-500">Done</p>}
