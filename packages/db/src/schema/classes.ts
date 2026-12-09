@@ -1,8 +1,9 @@
-import { boolean, index, integer, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, boolean, index, integer, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { OFFICE, STAFF, configPolicies, hasRole, id, mine, or, tenantPolicies, timestamps } from "./_shared.ts";
 import { discipline, location, tenant } from "./tenancy.ts";
 import { program } from "./billing.ts";
 import { person } from "./people.ts";
+import { rank } from "./ranks.ts";
 
 export const classType = pgTable(
   "class_type",
@@ -15,6 +16,8 @@ export const classType = pgTable(
     capacity: integer("capacity"),
     isSparring: boolean("is_sparring").notNull().default(false),
     trialAllowed: boolean("trial_allowed").notNull().default(true),
+    /** Lowest rank allowed to book (e.g. sparring from Green). Staff can still add anyone. */
+    minRankId: uuid("min_rank_id").references((): AnyPgColumn => rank.id, { onDelete: "set null" }),
     ...timestamps,
   },
   (t) => [index().on(t.tenantId), ...configPolicies("class_type")],
@@ -33,6 +36,8 @@ export const classSession = pgTable(
     durationMin: integer("duration_min").notNull().default(60),
     status: sessionStatus("status").notNull().default("scheduled"),
     isPublic: boolean("is_public").notNull().default(true),
+    /** Lead coach. Members see only the coach's display name (app_session_stats). */
+    coachPersonId: uuid("coach_person_id").references(() => person.id, { onDelete: "set null" }),
     ...timestamps,
   },
   (t) => [index().on(t.tenantId, t.startsAt), ...configPolicies("class_session", OFFICE)],

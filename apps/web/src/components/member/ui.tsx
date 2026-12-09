@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 import { Icon } from "@/components/icon";
-import { armbands } from "@/mock/data";
 
 /** Soft, borderless surface. The member app's only container style. */
 export function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
@@ -37,18 +36,29 @@ export function Ring({ value, max, size = 120, stroke = 10, children }: { value:
   );
 }
 
-export function Armband({ index, stripes = 0, className = "" }: { index: number; stripes?: number; className?: string }) {
-  const a = armbands[index] ?? armbands[0]!;
+/** Belt / armband pill: colour, name and stripes. */
+export function RankBadge({ rank, className = "" }: { rank: { name: string; color: string | null; stripes: number }; className?: string }) {
+  const bg = rank.color ?? "#e4e4e7";
+  const text = readableOn(bg);
   return (
-    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ring-1 ring-black/10 ${className}`} style={{ background: a.color, color: a.text }}>
-      {a.name}
-      {stripes > 0 && (
-        <span className="flex gap-0.5" role="img" aria-label={`${stripes} stripes`}>
-          {Array.from({ length: stripes }, (_, i) => <span key={i} className="h-3 w-1 rounded-sm" style={{ background: a.text, opacity: 0.8 }} />)}
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold ring-1 ring-black/10 ${className}`} style={{ background: bg, color: text }}>
+      {rank.name}
+      {rank.stripes > 0 && (
+        <span className="flex gap-0.5" role="img" aria-label={`${rank.stripes} stripes`}>
+          {Array.from({ length: rank.stripes }, (_, i) => <span key={i} className="h-3 w-1 rounded-sm" style={{ background: text, opacity: 0.8 }} />)}
         </span>
       )}
     </span>
   );
+}
+
+/** Black or white text, whichever reads better on a hex background. */
+export function readableOn(hex: string): string {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex);
+  if (!m) return "#18181b";
+  const [r, g, b] = [m[1]!, m[2]!, m[3]!].map((x) => Number.parseInt(x, 16) / 255);
+  const lum = 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+  return lum > 0.55 ? "#18181b" : "#ffffff";
 }
 
 /** Bottom sheet, positioned inside the phone frame. */

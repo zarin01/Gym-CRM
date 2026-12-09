@@ -1,50 +1,36 @@
 "use client";
 
+import type { MemberGym, MemberProfile } from "@gym/db";
 import { createContext, useContext, useMemo, useState } from "react";
-import { household } from "@/mock/data";
+
+export type GymLink = { slug: string; name: string };
 
 type State = {
+  gym: MemberGym;
+  gyms: GymLink[];
+  profiles: MemberProfile[];
   profileId: string;
   setProfileId: (id: string) => void;
   dark: boolean;
   toggleDark: () => void;
-  isBooked: (classId: string, profileId?: string) => boolean;
-  toggleBooking: (classId: string, profileIds?: string[]) => void;
-  isCheckedIn: (classId: string) => boolean;
-  checkIn: (classId: string) => void;
 };
 
 const Ctx = createContext<State | null>(null);
 
-const key = (p: string, c: string) => `${p}:${c}`;
-
-/** Mockup-only client state. Real data comes from server actions through asTenantUser(). */
-export function MemberStateProvider({ children }: { children: React.ReactNode }) {
-  const [profileId, setProfileId] = useState(household.parentId);
+/**
+ * Client state for the member app: which family member you're viewing as and
+ * the theme. Data comes from the server (layout and pages); actions revalidate it.
+ */
+export function MemberStateProvider({ gym, gyms, profiles, children }: { gym: MemberGym; gyms: GymLink[]; profiles: MemberProfile[]; children: React.ReactNode }) {
+  const [picked, setProfileId] = useState(profiles[0]?.id ?? "");
   const [dark, setDark] = useState(false);
-  const [bookings, setBookings] = useState(() => new Set([key("maya", "c3"), key("leo", "c2"), key("ava", "c2")]));
-  const [checked, setChecked] = useState(() => new Set<string>());
+  // If the picked profile disappears (gym switched), fall back to the first.
+  const profileId = profiles.some((p) => p.id === picked) ? picked : (profiles[0]?.id ?? "");
 
   const value = useMemo<State>(
-    () => ({
-      profileId,
-      setProfileId,
-      dark,
-      toggleDark: () => setDark((d) => !d),
-      isBooked: (c, p = profileId) => bookings.has(key(p, c)),
-      toggleBooking: (c, ps = [profileId]) =>
-        setBookings((prev) => {
-          const next = new Set(prev);
-          const allBooked = ps.every((p) => prev.has(key(p, c)));
-          for (const p of ps) (allBooked ? next.delete(key(p, c)) : next.add(key(p, c)));
-          return next;
-        }),
-      isCheckedIn: (c) => checked.has(key(profileId, c)),
-      checkIn: (c) => setChecked((prev) => new Set(prev).add(key(profileId, c))),
-    }),
-    [profileId, dark, bookings, checked],
+    () => ({ gym, gyms, profiles, profileId, setProfileId, dark, toggleDark: () => setDark((d) => !d) }),
+    [gym, gyms, profiles, profileId, dark],
   );
-
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
@@ -54,7 +40,13 @@ export function useMember() {
   return v;
 }
 
-export function useProfile() {
-  const { profileId } = useMember();
-  return household.profiles.find((p) => p.id === profileId) ?? household.profiles[0]!;
+export function useProfile(): MemberProfile {
+  const { profiles, profileId } = useMember();
+  return profiles.find((p) => p.id === profileId) ?? profiles[0]!;
+}
+
+/** The signed-in member's own profile (the parent, for a family). */
+export function useSelf(): MemberProfile {
+  const { profiles } = useMember();
+  return profiles.find((p) => p.isSelf) ?? profiles[0]!;
 }
