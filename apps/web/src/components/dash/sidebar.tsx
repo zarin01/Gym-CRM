@@ -7,7 +7,7 @@ import { useCheckout } from "./checkout";
 
 export const nav: { href: string; label: string; icon: IconName }[] = [
   { href: "/dashboard", label: "Home", icon: "home" },
-  { href: "/dashboard/desk", label: "Front desk", icon: "check" },
+  { href: "/desk", label: "Front desk", icon: "check" },
   { href: "/dashboard/people", label: "People", icon: "users" },
   { href: "/dashboard/schedule", label: "Schedule", icon: "calendar" },
   { href: "/dashboard/billing", label: "Billing", icon: "card" },

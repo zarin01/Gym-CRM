@@ -11,6 +11,7 @@ import { bookSession, cancelBooking, checkIn, getMemberGym, listMemberSessions, 
 import * as s from "../src/schema/index.ts";
 import { bjjPreset, fitnessPreset, muayThaiPreset, seedGym } from "../src/seed-data.ts";
 import { GymError } from "../src/tenant.ts";
+import { deskCheckIn, deskRoster, deskSearch, deskSessions, deskUndoCheckIn } from "../src/desk.ts";
 import { uuidv7 } from "../src/uuid.ts";
 
 const ownerUrl = process.env.DATABASE_OWNER_URL;
@@ -40,7 +41,7 @@ describe("member app", { skip }, () => {
   const appSql = postgres(appUrl ?? "", { max: 2 });
   const app: Db = drizzle(appSql, { schema: s });
   const tag = uuidv7().slice(-8);
-  const u = { maya: `mmaya-${tag}`, jordan: `mjordan-${tag}`, coach: `mcoach-${tag}` };
+  const u = { maya: `mmaya-${tag}`, jordan: `mjordan-${tag}`, coach: `mcoach-${tag}`, desk: `mdesk-${tag}` };
   const now = new Date();
   const tenants: string[] = [];
   let mt = "";
@@ -61,7 +62,7 @@ describe("member app", { skip }, () => {
     leo = await pid(ownerSql`first_name = 'Leo'`);
     jordan = await pid(ownerSql`first_name = 'Jordan'`);
     await ownerSql`update person set user_id = ${u.jordan} where id = ${jordan}`;
-    await ownerSql`insert into role_assignment (id, tenant_id, user_id, role) values (${uuidv7()}, ${mt}, ${u.jordan}, 'member'), (${uuidv7()}, ${mt}, ${u.coach}, 'coach')`;
+    await ownerSql`insert into role_assignment (id, tenant_id, user_id, role) values (${uuidv7()}, ${mt}, ${u.jordan}, 'member'), (${uuidv7()}, ${mt}, ${u.coach}, 'coach'), (${uuidv7()}, ${mt}, ${u.desk}, 'front_desk')`;
   });
 
   after(async () => {
@@ -190,5 +191,46 @@ describe("member app", { skip }, () => {
     const rows = await as(u.maya, fit, (tx) => tx.execute<{ n: number }>(sql`select count(*)::int as n from class_session where id = ${id}`));
     assert.equal(rows[0]!.n, 0);
     await assert.rejects(as(u.maya, fit, (tx) => bookSession(tx, id, maya)));
+  });
+
+  test("front desk: classes with coach, roster with names, kiosk check-in and undo", async () => {
+    const id = await makeSession(10, { startsInMin: 20 });
+    const [coach] = await ownerSql<{ id: string }[]>`select id from person where tenant_id = ${mt} and user_id is null and first_name <> 'Leo' limit 1`;
+    await ownerSql`update class_session set coach_person_id = ${coach!.id} where id = ${id}`;
+    await as(u.maya, mt, (tx) => bookSession(tx, id, maya));
+    await as(u.maya, mt, (tx) => bookSession(tx, id, leo));
+
+    const from = new Date(Date.now() - 3600_000);
+    const to = new Date(Date.now() + 3600_000);
+    const list = await as(u.desk, mt, (tx) => deskSessions(tx, from, to));
+    const mine = list.find((x) => x.id === id)!;
+    assert.equal(mine.booked, 2);
+    assert.equal(mine.checkedIn, 0);
+    assert.equal(mine.coach!.id, coach!.id);
+
+    // Staff see full names, kids included.
+    const roster = await as(u.desk, mt, (tx) => deskRoster(tx, id));
+    assert.deepEqual(roster.map((r) => r.firstName).sort(), ["Leo", "Maya"]);
+    assert.equal(roster.find((r) => r.id === leo)!.isMinor, true);
+
+    // Kiosk check-in: walk-in Jordan gets booked and checked in; members can't use the kiosk path.
+    await as(u.desk, mt, (tx) => deskCheckIn(tx, id, jordan));
+    await as(u.desk, mt, (tx) => deskCheckIn(tx, id, maya));
+    await assert.rejects(as(u.maya, mt, (tx) => deskCheckIn(tx, id, maya)), (e: unknown) => e instanceof GymError && e.code === "forbidden");
+    const after = await as(u.desk, mt, (tx) => deskRoster(tx, id));
+    assert.equal(after.filter((r) => r.checkedInAt).length, 2);
+    assert.equal(after[0]!.checkedInAt !== null, true, "checked-in people listed first");
+
+    // Coaches can't undo (RLS); front desk can, and the booking goes back to booked.
+    await assert.rejects(as(u.coach, mt, (tx) => deskUndoCheckIn(tx, id, maya)));
+    await as(u.desk, mt, (tx) => deskUndoCheckIn(tx, id, maya));
+    const undone = await as(u.desk, mt, (tx) => deskRoster(tx, id));
+    const m = undone.find((r) => r.id === maya)!;
+    assert.equal(m.checkedInAt, null);
+    assert.equal(m.status, "booked");
+
+    const found = await as(u.desk, mt, (tx) => deskSearch(tx, "maya"));
+    assert.ok(found.some((p) => p.id === maya));
+    assert.deepEqual(await as(u.desk, mt, (tx) => deskSearch(tx, "m")), []);
   });
 });

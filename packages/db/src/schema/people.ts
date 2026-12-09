@@ -17,6 +17,8 @@ export const person = pgTable(
     lastName: text("last_name").notNull(),
     email: text("email"),
     phone: text("phone"),
+    /** Profile picture (front desk, rosters). Null shows a generated avatar. */
+    photoUrl: text("photo_url"),
     dob: date("dob"),
     lifecycleStage: lifecycleStage("lifecycle_stage").notNull().default("lead"),
     homeLocationId: uuid("home_location_id").references(() => location.id),

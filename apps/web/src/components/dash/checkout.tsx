@@ -10,11 +10,11 @@ import { inventory as seedInventory, people, type QuickSale, quickSales, retailT
 
 type Product = (typeof seedInventory)[number];
 type Line = { key: string; name: string; unit: number; qty: number; taxable: boolean; kind: "product" | QuickSale["kind"]; sku?: string; needsPerson: boolean };
-type Customer = { id: string; name: string; detail: string; cardOnFile: boolean } | { id: "walk-in"; name: string; detail: string; cardOnFile: false };
+export type Customer = { id: string; name: string; detail: string; cardOnFile: boolean } | { id: "walk-in"; name: string; detail: string; cardOnFile: false };
 type Method = "card_on_file" | "reader" | "cash";
 export type Sale = { id: string; at: Date; customer: string; lines: Line[]; total: number; method: Method };
 
-type OpenOpts = { tab?: "passes" | "shop"; add?: string; personId?: string };
+type OpenOpts = { tab?: "passes" | "shop"; add?: string; personId?: string; customer?: Customer };
 type Ctx = {
   open: (opts?: OpenOpts) => void;
   stock: Record<string, number>;
@@ -29,10 +29,10 @@ export function useCheckout() {
 }
 
 export function CheckoutProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<null | { tab: "passes" | "shop"; add?: string; personId?: string }>(null);
+  const [state, setState] = useState<null | { tab: "passes" | "shop"; add?: string; personId?: string; customer?: Customer }>(null);
   const [stock, setStock] = useState<Record<string, number>>(() => Object.fromEntries(seedInventory.map((p) => [p.sku, p.onHand])));
   const [sales, setSales] = useState<Sale[]>([]);
-  const open = useCallback((opts?: OpenOpts) => setState({ tab: opts?.tab ?? "passes", add: opts?.add, personId: opts?.personId }), []);
+  const open = useCallback((opts?: OpenOpts) => setState({ tab: opts?.tab ?? "passes", add: opts?.add, personId: opts?.personId, customer: opts?.customer }), []);
 
   // "C" opens checkout from anywhere, unless you're typing.
   useEffect(() => {
@@ -56,6 +56,7 @@ export function CheckoutProvider({ children }: { children: React.ReactNode }) {
           initialTab={state.tab}
           initialAdd={state.add}
           initialPerson={state.personId}
+          initialCustomer={state.customer}
           stock={stock}
           onClose={() => setState(null)}
           onSold={(sale) => {
@@ -134,10 +135,11 @@ function CheckoutPanel({
   initialTab,
   initialAdd,
   initialPerson,
+  initialCustomer,
   stock,
   onClose,
   onSold,
-}: { initialTab: "passes" | "shop"; initialAdd?: string; initialPerson?: string; stock: Record<string, number>; onClose: () => void; onSold: (s: Sale) => void }) {
+}: { initialTab: "passes" | "shop"; initialAdd?: string; initialPerson?: string; initialCustomer?: Customer; stock: Record<string, number>; onClose: () => void; onSold: (s: Sale) => void }) {
   const [tab, setTab] = useState(initialTab);
   const [q, setQ] = useState("");
   const [lines, setLines] = useState<Line[]>(() => {
@@ -145,8 +147,8 @@ function CheckoutPanel({
     const prod = seedInventory.find((x) => x.sku === initialAdd);
     return pass ? [lineFromPass(pass)] : prod ? [lineFromProduct(prod)] : [];
   });
-  const [customer, setCustomer] = useState<Customer | null>(() => (initialPerson ? customerFor(initialPerson) : null));
-  const [method, setMethod] = useState<Method>(() => (initialPerson && customerFor(initialPerson)?.cardOnFile ? "card_on_file" : "reader"));
+  const [customer, setCustomer] = useState<Customer | null>(() => initialCustomer ?? (initialPerson ? customerFor(initialPerson) : null));
+  const [method, setMethod] = useState<Method>(() => ((initialCustomer ?? (initialPerson ? customerFor(initialPerson) : null))?.cardOnFile ? "card_on_file" : "reader"));
   const [stage, setStage] = useState<"cart" | "charging" | "done">("cart");
   const [done, setDone] = useState<Sale | null>(null);
 
