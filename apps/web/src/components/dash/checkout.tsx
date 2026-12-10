@@ -220,7 +220,7 @@ function CheckoutPanel({
             {tab === "passes" ? (
               <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
                 {passes.map((p) => (
-                  <button key={p.id} onClick={() => add(lineFromPass(p))} className="flex flex-col rounded-xl border border-zinc-200 bg-white p-4 text-left transition hover:border-zinc-900 active:scale-[.98]">
+                  <button key={p.id} onClick={() => add(lineFromPass(p))} className="flex flex-col rounded-xl border border-zinc-200 bg-white p-4 text-left transition hover:border-zinc-900">
                     <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-zinc-100"><Icon name={passIcon[p.kind]} className="h-5 w-5" /></span>
                     <span className="mt-3 font-semibold">{p.name}</span>
                     <span className="text-xs text-zinc-500">{p.detail}</span>
@@ -235,7 +235,7 @@ function CheckoutPanel({
                   const inCart = lines.find((l) => l.key === p.sku)?.qty ?? 0;
                   const out = left - inCart <= 0;
                   return (
-                    <button key={p.sku} disabled={out} onClick={() => add(lineFromProduct(p))} className="flex flex-col rounded-xl border border-zinc-200 bg-white p-4 text-left transition hover:border-zinc-900 active:scale-[.98] disabled:cursor-not-allowed disabled:opacity-50">
+                    <button key={p.sku} disabled={out} onClick={() => add(lineFromProduct(p))} className="flex flex-col rounded-xl border border-zinc-200 bg-white p-4 text-left transition hover:border-zinc-900 disabled:cursor-not-allowed disabled:opacity-50">
                       <span className="flex h-16 items-center justify-center rounded-lg bg-zinc-100 text-zinc-400"><Icon name="bag" className="h-7 w-7" /></span>
                       <span className="mt-3 font-semibold leading-tight">{p.name}</span>
                       <span className="font-mono text-[11px] text-zinc-400">{p.sku}</span>
@@ -303,7 +303,7 @@ function CheckoutPanel({
                 <button
                   onClick={charge}
                   disabled={!canCharge}
-                  className="mt-4 w-full rounded-xl bg-brand-600 py-4 text-lg font-bold text-white transition hover:bg-brand-700 active:scale-[.99] disabled:bg-zinc-200 disabled:text-zinc-400"
+                  className="mt-4 w-full rounded-xl bg-brand-600 py-4 text-lg font-bold text-white transition hover:bg-brand-700 disabled:bg-zinc-200 disabled:text-zinc-400"
                 >
                   {stage === "charging" ? "Charging…" : trialOnly ? "Start free trial" : lines.length ? `Charge ${usd(total)}` : "Charge"}
                 </button>

@@ -33,7 +33,7 @@ export function ScheduleView({ sessions, now }: { sessions: MemberSession[]; now
           return (
             <button key={k} onClick={() => setDay(i)} aria-pressed={active} className="flex min-w-[50px] flex-1 flex-col items-center gap-1.5 py-1">
               <span className={`text-xs font-semibold ${active ? "text-zinc-900 dark:text-white" : "text-zinc-400"}`}>{i === 0 ? "Today" : dayLabel(d, tz, { weekday: "short" })}</span>
-              <span className={`flex h-11 w-11 items-center justify-center rounded-full text-lg font-bold transition ${active ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900" : "text-zinc-700 dark:text-zinc-300"}`}>{dayLabel(d, tz, { day: "numeric" })}</span>
+              <span className={`flex h-10 w-10 items-center justify-center rounded-md text-base font-semibold transition ${active ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900" : "text-zinc-700 dark:text-zinc-300"}`}>{dayLabel(d, tz, { day: "numeric" })}</span>
               <span className={`h-1.5 w-1.5 rounded-full ${hasBooking ? "bg-brand-500" : "bg-transparent"}`} />
             </button>
           );
@@ -47,7 +47,7 @@ export function ScheduleView({ sessions, now }: { sessions: MemberSession[]; now
               key={p}
               onClick={() => setProgram(p)}
               aria-pressed={p === program}
-              className={`whitespace-nowrap rounded-full px-4 py-2 text-sm font-semibold transition ${p === program ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900" : "bg-white text-zinc-600 shadow-[0_1px_2px_rgba(0,0,0,.06)] dark:bg-zinc-900 dark:text-zinc-300"}`}
+              className={`whitespace-nowrap rounded-md px-4 py-2 text-sm font-semibold transition ${p === program ? "bg-zinc-900 text-white dark:bg-white dark:text-zinc-900" : "bg-white text-zinc-600 shadow-[0_1px_2px_rgba(0,0,0,.06)] dark:bg-zinc-900 dark:text-zinc-300"}`}
             >
               {p}
             </button>
@@ -58,13 +58,13 @@ export function ScheduleView({ sessions, now }: { sessions: MemberSession[]; now
       {groups.length === 0 && (
         <div className="py-16 text-center">
           <Icon name="calendar" className="mx-auto h-8 w-8 text-zinc-300" />
-          <p className="mt-3 font-bold">No {gym.config.terms.sessions} here</p>
+          <p className="mt-3 font-semibold">No {gym.config.terms.sessions} here</p>
           <p className="text-sm text-zinc-500">Try another day{programs.length > 2 ? " or program" : ""}.</p>
         </div>
       )}
       {groups.map(({ g, items }) => (
         <div key={g}>
-          <h2 className="mb-3 mt-7 px-1 text-sm font-bold text-zinc-400">{g}</h2>
+          <h2 className="mb-3 mt-7 px-1 text-sm font-semibold text-zinc-400">{g}</h2>
           <div className="space-y-3">{items.map((s) => <ClassRow key={s.id} s={s} onOpen={() => setOpenId(s.id)} />)}</div>
         </div>
       ))}

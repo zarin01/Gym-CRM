@@ -41,7 +41,7 @@ export function Sidebar() {
   return (
     <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col bg-zinc-950 px-3 py-5 lg:flex">
       <Link href="/dashboard" className="mb-6 flex items-center gap-2.5 px-2">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-sm font-black text-gold-400">3L</span>
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-600 text-sm font-semibold text-gold-400">3L</span>
         <span>
           <span className="block text-sm font-semibold text-white">3 Lions Muay Thai</span>
           <span className="block text-xs text-zinc-500">Main gym</span>

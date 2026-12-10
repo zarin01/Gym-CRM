@@ -47,17 +47,16 @@ export function TodayView({ sessions, now }: { sessions: MemberSession[]; now: n
       <PageHeader eyebrow={dayLabel(new Date(now), tz, { weekday: "long", month: "long", day: "numeric" })} title={`Hey, ${profile.firstName}`} />
 
       {next ? (
-        <section className="relative overflow-hidden rounded-[2rem] bg-zinc-900 p-6 text-white shadow-[0_20px_40px_-20px_rgba(0,0,0,.5)] dark:ring-1 dark:ring-white/10">
-          <div className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-brand-500/40 blur-3xl" />
+        <section className="relative overflow-hidden rounded-lg bg-zinc-900 p-5 text-white dark:ring-1 dark:ring-white/10">
           <div className="relative">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold">
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wider text-white/60">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /> Up next · {isToday ? relativeStart(next.startsAt, now) : dayLabel(next.startsAt, tz, { weekday: "long" })}
             </span>
-            <p className="mt-5 text-5xl font-extrabold tracking-tight">
+            <p className="mt-3 text-4xl font-semibold tabular-nums tracking-tight">
               {timeParts(next.startsAt, tz).time}
-              <span className="ml-1 text-xl font-bold text-white/60">{timeParts(next.startsAt, tz).ampm}</span>
+              <span className="ml-1 text-xl font-semibold text-white/60">{timeParts(next.startsAt, tz).ampm}</span>
             </p>
-            <button onClick={() => setOpenId(next.id)} className="mt-1 flex items-center gap-1 text-left text-xl font-bold">
+            <button onClick={() => setOpenId(next.id)} className="mt-1 flex items-center gap-1 text-left text-xl font-semibold">
               {next.name} <Icon name="chevron" className="h-5 w-5 text-white/50" />
             </button>
             <p className="mt-1 text-sm text-white/60">{next.coachName ?? "Coach TBA"} · until {endLabel(next.startsAt, next.durationMin, tz)}</p>
@@ -66,20 +65,20 @@ export function TodayView({ sessions, now }: { sessions: MemberSession[]; now: n
             </p>
 
             {checkedIn ? (
-              <div className="animate-pop mt-6 flex items-center justify-center gap-2 rounded-2xl bg-emerald-500 py-4 text-lg font-bold text-white">
+              <div className="animate-pop mt-6 flex items-center justify-center gap-2 rounded-lg bg-emerald-500 py-3 text-base font-semibold text-white">
                 <Icon name="check" className="h-6 w-6" /> You&apos;re checked in
               </div>
             ) : window === "open" ? (
               <div className="mt-6 flex gap-2">
-                <button onClick={doCheckIn} disabled={pending} className="flex-1 rounded-2xl bg-brand-500 py-4 text-lg font-bold text-white transition active:scale-[.98] disabled:opacity-70">
+                <button onClick={doCheckIn} disabled={pending} className="flex-1 rounded-lg bg-brand-500 py-3 text-base font-semibold text-white transition disabled:opacity-70">
                   {pending ? "Checking in…" : "Check in"}
                 </button>
-                <button onClick={() => setShowQr(true)} className="rounded-2xl bg-white/10 px-4 transition active:scale-95" aria-label="Show check-in code">
+                <button onClick={() => setShowQr(true)} className="rounded-lg bg-white/10 px-4 transition" aria-label="Show check-in code">
                   <Icon name="qr" className="h-6 w-6" />
                 </button>
               </div>
             ) : (
-              <div className="mt-6 rounded-2xl bg-white/10 py-4 text-center text-sm font-semibold text-white/70">
+              <div className="mt-6 rounded-lg bg-white/10 py-4 text-center text-sm font-semibold text-white/70">
                 Check-in opens an hour before {t.session}
               </div>
             )}
@@ -88,17 +87,17 @@ export function TodayView({ sessions, now }: { sessions: MemberSession[]; now: n
         </section>
       ) : (
         <Card className="py-8 text-center">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-zinc-100 dark:bg-zinc-800"><Icon name="calendar" className="h-7 w-7 text-zinc-500" /></div>
-          <p className="mt-4 text-lg font-bold">Nothing booked this week</p>
+          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-lg bg-zinc-100 dark:bg-zinc-800"><Icon name="calendar" className="h-7 w-7 text-zinc-500" /></div>
+          <p className="mt-4 text-lg font-semibold">Nothing booked this week</p>
           <p className="mt-1 text-sm text-zinc-500">Grab a spot before they fill up.</p>
-          <Link href="/app/schedule" className="mt-5 inline-block rounded-full bg-zinc-900 px-6 py-3 text-sm font-bold text-white dark:bg-white dark:text-zinc-900">Find a {t.session}</Link>
+          <Link href="/app/schedule" className="mt-5 inline-block rounded-md bg-zinc-900 px-6 py-3 text-sm font-semibold text-white dark:bg-white dark:text-zinc-900">Find a {t.session}</Link>
         </Card>
       )}
 
       <Card className="mt-4">
         <div className="flex items-center justify-between">
-          <p className="font-bold">This week</p>
-          <p className="text-sm text-zinc-500"><span className="font-bold text-zinc-900 dark:text-white">{trained.size}</span> {trained.size === 1 ? t.session : t.sessions}</p>
+          <p className="font-semibold">This week</p>
+          <p className="text-sm text-zinc-500"><span className="font-semibold text-zinc-900 dark:text-white">{trained.size}</span> {trained.size === 1 ? t.session : t.sessions}</p>
         </div>
         <ol className="mt-4 grid grid-cols-7 gap-1.5 text-center">
           {WEEK.map((d, i) => {
@@ -107,7 +106,7 @@ export function TodayView({ sessions, now }: { sessions: MemberSession[]; now: n
             return (
               <li key={`${d}-${i}`} className="flex flex-col items-center gap-1.5">
                 <span className={`text-[11px] font-semibold ${today ? "text-zinc-900 dark:text-white" : "text-zinc-400"}`}>{d}</span>
-                <span className={`flex h-9 w-9 items-center justify-center rounded-full ${done ? "bg-brand-500 text-white" : today ? "ring-2 ring-zinc-900 dark:ring-white" : "bg-zinc-100 dark:bg-zinc-800"}`}>
+                <span className={`flex h-8 w-8 items-center justify-center rounded-md ${done ? "bg-brand-500 text-white" : today ? "ring-1 ring-zinc-900 dark:ring-white" : "bg-zinc-100 dark:bg-zinc-800"}`}>
                   {done && <Icon name="check" className="h-4 w-4" />}
                 </span>
               </li>
@@ -118,15 +117,15 @@ export function TodayView({ sessions, now }: { sessions: MemberSession[]; now: n
 
       <SectionTitle>{gym.config.terms.progress}</SectionTitle>
       <Link href="/app/progress" className="block">
-        <Card className="flex items-center gap-4 transition active:scale-[.99]">
+        <Card className="flex items-center gap-4 transition">
           {profile.rank ? (
             <>
-              <Ring value={profile.classesSinceRank} max={profile.classesNeeded ?? 1} size={72} stroke={8}>
-                <span className="text-lg font-extrabold">{profile.classesSinceRank}</span>
+              <Ring value={profile.classesSinceRank} max={profile.classesNeeded ?? 1} size={64} stroke={5}>
+                <span className="text-lg font-semibold">{profile.classesSinceRank}</span>
               </Ring>
               <div className="min-w-0 flex-1">
                 <RankBadge rank={profile.rank} />
-                <p className="mt-2 font-bold">
+                <p className="mt-2 font-semibold">
                   {profile.classesNeeded === null ? "Top of the ladder" : profile.classesSinceRank >= profile.classesNeeded ? `Ready for ${profile.nextRank?.name.toLowerCase()}!` : `${profile.classesNeeded - profile.classesSinceRank} ${t.sessions} to ${profile.nextRank?.name.toLowerCase()}`}
                 </p>
                 <Streak weeks={profile.streakWeeks} />
@@ -134,13 +133,13 @@ export function TodayView({ sessions, now }: { sessions: MemberSession[]; now: n
             </>
           ) : profile.benchmarks.length ? (
             <div className="min-w-0 flex-1">
-              <p className="font-bold">{profile.benchmarks.length} lifts and tests tracked</p>
+              <p className="font-semibold">{profile.benchmarks.length} lifts and tests tracked</p>
               <p className="mt-0.5 text-sm text-zinc-500">Latest PR: {latestPr(profile.benchmarks)}</p>
               <Streak weeks={profile.streakWeeks} />
             </div>
           ) : (
             <div className="min-w-0 flex-1">
-              <p className="font-bold">{profile.totalClasses} {t.sessions} so far</p>
+              <p className="font-semibold">{profile.totalClasses} {t.sessions} so far</p>
               <Streak weeks={profile.streakWeeks} />
             </div>
           )}
@@ -156,7 +155,7 @@ export function TodayView({ sessions, now }: { sessions: MemberSession[]; now: n
               <Card key={s.id} className="w-[220px] shrink-0 snap-start">
                 <button onClick={() => setOpenId(s.id)} className="block w-full text-left">
                   <p className="text-sm font-semibold text-zinc-500">{timeLabel(s.startsAt, tz)}</p>
-                  <p className="mt-1 line-clamp-1 font-bold">{s.name}</p>
+                  <p className="mt-1 line-clamp-1 font-semibold">{s.name}</p>
                   <p className="text-sm text-zinc-500">{s.coachName ?? "Coach TBA"}</p>
                 </button>
                 <div className="mt-4 [&_button]:w-full"><BookButton s={s} /></div>
@@ -172,7 +171,7 @@ export function TodayView({ sessions, now }: { sessions: MemberSession[]; now: n
           <Card className="flex gap-4">
             <GymMark name={gym.name} />
             <div>
-              <p className="text-sm font-bold">Front desk</p>
+              <p className="text-sm font-semibold">Front desk</p>
               <p className="mt-0.5 text-[15px] leading-snug">{gym.config.announcement}</p>
             </div>
           </Card>
@@ -208,7 +207,7 @@ function FakeQr() {
   return (
     <div className="rounded-3xl bg-white p-5 ring-1 ring-zinc-200">
       <div className="grid grid-cols-11 gap-0.5">
-        {cells.map((on, i) => <span key={i} className={`h-4 w-4 rounded-[2px] ${on ? "bg-zinc-900" : "bg-white"}`} />)}
+        {cells.map((on, i) => <span key={i} className={`h-4 w-4 rounded-xs ${on ? "bg-zinc-900" : "bg-white"}`} />)}
       </div>
     </div>
   );

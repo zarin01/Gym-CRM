@@ -56,7 +56,7 @@ export default function ProgressPage() {
                     <Icon name={i === 0 ? "sparkle" : "check"} className="h-3.5 w-3.5" />
                   </span>
                   <div>
-                    <p className="font-bold">{h.label}</p>
+                    <p className="font-semibold">{h.label}</p>
                     <p className="text-sm text-zinc-500">{dayLabel(`${h.date}T12:00:00Z`, "UTC", { month: "short", day: "numeric", year: "numeric" })}</p>
                   </div>
                 </li>
@@ -77,11 +77,11 @@ function RankHero() {
   const left = need === null ? 0 : Math.max(0, need - p.classesSinceRank);
   return (
     <Card className="flex flex-col items-center py-8">
-      <Ring value={p.classesSinceRank} max={need ?? 1} size={184} stroke={16}>
-        <span className="text-5xl font-extrabold tracking-tight">{p.classesSinceRank}</span>
+      <Ring value={p.classesSinceRank} max={need ?? 1} size={168} stroke={8}>
+        <span className="text-4xl font-semibold tracking-tight">{p.classesSinceRank}</span>
         <span className="text-sm font-semibold text-zinc-400">{need === null ? gym.config.terms.sessions : `of ${need}`}</span>
       </Ring>
-      <p className="mt-5 text-xl font-extrabold tracking-tight">
+      <p className="mt-5 text-xl font-semibold tracking-tight">
         {need === null ? "Top of the ladder" : left === 0 ? `Ready for ${p.nextRank?.name.toLowerCase()}!` : `${left} ${gym.config.terms.sessions} to go`}
       </p>
       {p.nextRank && left > 0 && (
@@ -98,8 +98,8 @@ function BenchmarkHero() {
   const prs = p.benchmarks.filter((b) => b.history.length > 1 && b.latest === b.best).length;
   return (
     <Card className="py-7 text-center">
-      <p className="text-sm font-bold text-zinc-400">Personal records</p>
-      <p className="mt-1 text-6xl font-extrabold tracking-tight">{prs}</p>
+      <p className="text-sm font-semibold text-zinc-400">Personal records</p>
+      <p className="mt-1 text-4xl font-semibold tracking-tight">{prs}</p>
       <p className="mt-1 text-sm text-zinc-500">of {p.benchmarks.length} lifts and tests are at their best right now</p>
     </Card>
   );
@@ -110,7 +110,7 @@ function AttendanceHero() {
   const { gym } = useMember();
   return (
     <Card className="py-7 text-center">
-      <p className="text-6xl font-extrabold tracking-tight">{p.totalClasses}</p>
+      <p className="text-4xl font-semibold tracking-tight">{p.totalClasses}</p>
       <p className="mt-1 text-sm text-zinc-500">{gym.config.terms.sessions} with us</p>
     </Card>
   );
@@ -130,14 +130,14 @@ function Benchmarks({ list, personId }: { list: BenchmarkSummary[]; personId: st
               <li key={b.id}>
                 <button onClick={() => setLogging(b)} className="flex w-full items-center gap-3 px-3 py-3 text-left">
                   <div className="min-w-0 flex-1">
-                    <p className="font-bold">{b.name}</p>
+                    <p className="font-semibold">{b.name}</p>
                     <p className="text-xs font-semibold text-zinc-400">{b.category}</p>
                   </div>
                   <Spark values={b.history.map((h) => h.value)} invert={!b.higherIsBetter} />
                   <div className="w-20 text-right">
-                    <p className="font-extrabold">{b.best === null ? "–" : benchmarkValue(b.best, b.unit)}</p>
+                    <p className="font-semibold">{b.best === null ? "–" : benchmarkValue(b.best, b.unit)}</p>
                     {better && first !== null && b.best !== null && (
-                      <p className="text-xs font-bold text-emerald-600">{b.higherIsBetter ? "+" : "−"}{benchmarkValue(Math.abs(b.best - first), b.unit)}</p>
+                      <p className="text-xs font-semibold text-emerald-600">{b.higherIsBetter ? "+" : "−"}{benchmarkValue(Math.abs(b.best - first), b.unit)}</p>
                     )}
                   </div>
                 </button>
@@ -163,7 +163,7 @@ function LogSheet({ b, personId, onClose }: { b: BenchmarkSummary; personId: str
   };
   return (
     <Sheet open onClose={onClose} title={b.name}>
-      <p className="text-sm text-zinc-500">Best: <span className="font-bold text-zinc-900 dark:text-white">{b.best === null ? "–" : benchmarkValue(b.best, b.unit)}</span></p>
+      <p className="text-sm text-zinc-500">Best: <span className="font-semibold text-zinc-900 dark:text-white">{b.best === null ? "–" : benchmarkValue(b.best, b.unit)}</span></p>
       <form
         className="mt-4 flex gap-2"
         onSubmit={(e) => {
@@ -181,9 +181,9 @@ function LogSheet({ b, personId, onClose }: { b: BenchmarkSummary; personId: str
           inputMode={timed ? "text" : "decimal"}
           placeholder={timed ? "m:ss" : b.unit}
           aria-label={`New result in ${timed ? "minutes and seconds" : b.unit}`}
-          className="min-w-0 flex-1 rounded-2xl bg-zinc-100 px-4 py-3 text-lg font-bold outline-none focus:ring-2 focus:ring-zinc-900 dark:bg-zinc-800"
+          className="min-w-0 flex-1 rounded-lg bg-zinc-100 px-4 py-3 text-lg font-semibold outline-none focus:ring-2 focus:ring-zinc-900 dark:bg-zinc-800"
         />
-        <button disabled={pending || !value} className="rounded-2xl bg-zinc-900 px-5 font-bold text-white disabled:opacity-50 dark:bg-white dark:text-zinc-900">{pending ? "…" : "Log"}</button>
+        <button disabled={pending || !value} className="rounded-lg bg-zinc-900 px-5 font-semibold text-white disabled:opacity-50 dark:bg-white dark:text-zinc-900">{pending ? "…" : "Log"}</button>
       </form>
       {error && <p className="mt-2 text-sm font-semibold text-brand-600">{error}</p>}
       <ul className="mt-5 space-y-1 text-sm">
@@ -217,8 +217,8 @@ function Spark({ values, invert }: { values: number[]; invert: boolean }) {
 function Stat({ icon, tint, value, label }: { icon: IconName; tint: string; value: string; label: string }) {
   return (
     <Card className="!p-4">
-      <span className={`flex h-9 w-9 items-center justify-center rounded-full ${tint}`}><Icon name={icon} className="h-5 w-5" /></span>
-      <p className="mt-3 text-2xl font-extrabold tracking-tight">{value}</p>
+      <span className={`flex h-8 w-8 items-center justify-center rounded-md ${tint}`}><Icon name={icon} className="h-5 w-5" /></span>
+      <p className="mt-3 text-2xl font-semibold tracking-tight">{value}</p>
       <p className="text-xs font-semibold text-zinc-400">{label}</p>
     </Card>
   );

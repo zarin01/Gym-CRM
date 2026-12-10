@@ -51,9 +51,9 @@ export function useBooking(s: MemberSession) {
 export function BookButton({ s, size = "md" }: { s: MemberSession; size?: "md" | "lg" }) {
   const b = useBooking(s);
   if (s.status !== "scheduled") return null;
-  const base = size === "lg" ? "w-full rounded-2xl py-4 text-base" : "rounded-full px-4 py-2.5 text-sm";
+  const base = size === "lg" ? "w-full rounded-lg py-4 text-base" : "rounded-md px-4 py-2.5 text-sm";
   if (!b.eligible && !b.active) {
-    return <span className={`${base} flex items-center justify-center gap-1 bg-zinc-100 font-bold text-zinc-400 dark:bg-zinc-800`}><Icon name="lock" className="h-4 w-4" />{size === "lg" ? "Rank required" : "Locked"}</span>;
+    return <span className={`${base} flex items-center justify-center gap-1 bg-zinc-100 font-semibold text-zinc-400 dark:bg-zinc-800`}><Icon name="lock" className="h-4 w-4" />{size === "lg" ? "Rank required" : "Locked"}</span>;
   }
   const label = b.status === "attended" ? "Checked in" : b.status === "booked" ? "Booked" : b.status === "waitlisted" ? "On waitlist" : b.full ? "Waitlist" : "Book";
   const tone =
@@ -70,7 +70,7 @@ export function BookButton({ s, size = "md" }: { s: MemberSession; size?: "md" |
         onClick={(e) => { e.stopPropagation(); b.toggle(); }}
         disabled={b.pending || b.status === "attended"}
         aria-label={b.active ? `Cancel ${s.name}` : `${label} ${s.name}`}
-        className={`${base} flex items-center justify-center gap-1 font-bold transition active:scale-95 disabled:opacity-70 ${tone}`}
+        className={`${base} flex items-center justify-center gap-1 font-semibold transition disabled:opacity-70 ${tone}`}
       >
         {(b.status === "booked" || b.status === "attended") && <Icon name="check" className="h-4 w-4" />}
         {b.pending ? "…" : size === "lg" && b.active && b.status !== "attended" ? `${label} · tap to cancel` : label}
@@ -108,16 +108,16 @@ export function ClassRow({ s, onOpen }: { s: MemberSession; onOpen: () => void }
   const spots = s.capacity === null ? null : s.capacity - s.taken;
   const booked = Object.values(s.mine).some((v) => v === "booked" || v === "attended");
   return (
-    <Card className={`!p-0 ${booked ? "ring-2 ring-emerald-500/60" : ""}`}>
+    <Card className={`!p-0 ${booked ? "border-l-[3px] !border-l-emerald-500" : ""}`}>
       <div className="p-4">
         <div className="flex items-center gap-4">
           <button onClick={onOpen} className="flex min-w-0 flex-1 items-center gap-4 text-left" aria-label={`${s.name} details`}>
           <div className="w-14 shrink-0">
-            <p className="text-[15px] font-extrabold leading-tight">{time}</p>
+            <p className="text-[15px] font-semibold leading-tight">{time}</p>
             <p className="text-xs font-semibold text-zinc-400">{ampm}</p>
           </div>
           <div className="min-w-0 flex-1">
-            <p className="line-clamp-2 font-bold leading-snug">{s.name}</p>
+            <p className="line-clamp-2 font-semibold leading-snug">{s.name}</p>
             <p className="mt-0.5 flex items-center gap-1.5 text-sm text-zinc-500">
               {s.coachName ?? "Coach TBA"}
               {s.minRank && (
@@ -184,11 +184,11 @@ function ClassDetails({ s, onClose }: { s: MemberSession; onClose: () => void })
         <div className="mt-5"><BookButton s={s} size="lg" /></div>
 
         <div className="mt-6 flex items-baseline justify-between">
-          <h3 className="font-bold">Who&apos;s coming</h3>
+          <h3 className="font-semibold">Who&apos;s coming</h3>
           <span className="text-sm text-zinc-500">{s.taken} {s.taken === 1 ? "person" : "people"}</span>
         </div>
         {roster === null ? (
-          <div className="mt-3 space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-11 animate-pulse rounded-2xl bg-zinc-100 dark:bg-zinc-800" />)}</div>
+          <div className="mt-3 space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-11 animate-pulse rounded-lg bg-zinc-100 dark:bg-zinc-800" />)}</div>
         ) : roster.length === 0 && s.taken > 0 ? (
           <p className="mt-2 text-sm text-zinc-500">This gym keeps the class list private.</p>
         ) : coming.length === 0 ? (
@@ -196,9 +196,9 @@ function ClassDetails({ s, onClose }: { s: MemberSession; onClose: () => void })
         ) : (
           <ul className="mt-3 space-y-1">
             {named.map((r, i) => (
-              <li key={`${r.displayName}-${i}`} className="flex items-center gap-3 rounded-2xl px-1 py-1.5">
+              <li key={`${r.displayName}-${i}`} className="flex items-center gap-3 rounded-lg px-1 py-1.5">
                 <Avatar initials={r.initials ?? "?"} size="h-9 w-9 text-xs" tone={r.isMine ? profileTone(profiles, profiles.find((p) => `${p.firstName} ${p.lastName}` === r.displayName)?.id ?? "") : undefined} />
-                <span className="flex-1 font-semibold">{r.displayName}{r.isMine && <span className="ml-1.5 text-xs font-bold text-zinc-400">You{r.isMinor ? "r kid" : ""}</span>}</span>
+                <span className="flex-1 font-semibold">{r.displayName}{r.isMine && <span className="ml-1.5 text-xs font-semibold text-zinc-400">You{r.isMinor ? "r kid" : ""}</span>}</span>
                 {r.rankName && <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-500"><RankDot color={r.rankColor} />{r.rankName}</span>}
                 {r.status === "attended" && <Icon name="check" className="h-4 w-4 text-emerald-500" />}
               </li>
@@ -214,9 +214,9 @@ function ClassDetails({ s, onClose }: { s: MemberSession; onClose: () => void })
 
 function Fact({ label, value }: { label: string; value: React.ReactNode }) {
   return (
-    <div className="rounded-2xl bg-zinc-100 p-3 dark:bg-zinc-800">
-      <p className="text-[11px] font-bold uppercase tracking-wide text-zinc-400">{label}</p>
-      <div className="mt-1 text-sm font-bold">{value}</div>
+    <div className="rounded-lg bg-zinc-100 p-3 dark:bg-zinc-800">
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-zinc-400">{label}</p>
+      <div className="mt-1 text-sm font-semibold">{value}</div>
     </div>
   );
 }
