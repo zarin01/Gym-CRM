@@ -9,7 +9,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { type Customer, useCheckout } from "@/components/dash/checkout";
 import { Icon } from "@/components/icon";
 import { PersonPhoto } from "@/components/person-photo";
-import { deskCheckInAction, deskSearchAction, deskSignOutAction, deskSwitchGymAction, deskUndoAction } from "./actions";
+import { deskCheckInAction, deskSearchAction, deskSignOutAction, deskStartKioskAction, deskStopKioskAction, deskSwitchGymAction, deskUndoAction } from "./actions";
 
 type Gym = { slug: string; name: string; timezone: string };
 
@@ -22,6 +22,7 @@ export function DeskView({
   selectedId,
   roster,
   nowIso,
+  kioskHere,
 }: {
   gym: Gym;
   gyms: { slug: string; name: string }[];
@@ -31,6 +32,7 @@ export function DeskView({
   selectedId: string | null;
   roster: DeskRosterEntry[];
   nowIso: string;
+  kioskHere: boolean;
 }) {
   const router = useRouter();
   const selected = sessions.find((s) => s.id === selectedId) ?? null;
@@ -52,7 +54,7 @@ export function DeskView({
 
   return (
     <div className="flex h-screen flex-col">
-      <TopBar gym={gym} gyms={gyms} email={email} today={today} selected={selected} onNotice={setNotice} fmt={fmt} />
+      <TopBar gym={gym} gyms={gyms} email={email} kiosk={canUndo ? (kioskHere ? "on" : "off") : null} today={today} selected={selected} onNotice={setNotice} fmt={fmt} />
 
       <div className="flex min-h-0 flex-1">
         {/* Today's classes */}
@@ -91,6 +93,7 @@ function TopBar({
   gym,
   gyms,
   email,
+  kiosk,
   today,
   selected,
   onNotice,
@@ -99,6 +102,7 @@ function TopBar({
   gym: Gym;
   gyms: { slug: string; name: string }[];
   email: string;
+  kiosk: "on" | "off" | null;
   today: string;
   selected: DeskSession | null;
   onNotice: (n: { tone: "ok" | "err"; text: string }) => void;
@@ -148,7 +152,25 @@ function TopBar({
           <Link href="/dashboard" className="block px-3 py-2 hover:bg-zinc-50">
             Open dashboard
           </Link>
-          <form action={deskSignOutAction}>
+          {kiosk === "off" && (
+            <form action={deskStartKioskAction} className="border-t border-zinc-100">
+              <button className="block w-full px-3 py-2 text-left hover:bg-zinc-50">
+                Use this iPad for self check-in
+                <span className="block text-xs text-zinc-500">Signs you out and shows the member check-in screen</span>
+              </button>
+            </form>
+          )}
+          {kiosk === "on" && (
+            <>
+              <Link href="/kiosk" className="block border-t border-zinc-100 px-3 py-2 hover:bg-zinc-50">
+                Back to self check-in
+              </Link>
+              <form action={deskStopKioskAction}>
+                <button className="block w-full px-3 py-2 text-left hover:bg-zinc-50">Turn off self check-in on this iPad</button>
+              </form>
+            </>
+          )}
+          <form action={deskSignOutAction} className="border-t border-zinc-100">
             <button className="block w-full px-3 py-2 text-left hover:bg-zinc-50">Sign out</button>
           </form>
         </div>

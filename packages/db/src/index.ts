@@ -17,3 +17,4 @@ export * from "./business-types.ts";
 export * from "./member.ts";
 export * from "./time.ts";
 export * from "./desk.ts";
+export * from "./kiosk.ts";

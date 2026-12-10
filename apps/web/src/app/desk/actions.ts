@@ -1,11 +1,12 @@
 "use server";
 
-import { bookingErrors, deskCheckIn, deskSearch, deskUndoCheckIn, GymError, type DeskPerson } from "@gym/db";
+import { bookingErrors, createKioskDevice, deskCheckIn, revokeKioskDevice, deskSearch, deskUndoCheckIn, GymError, type DeskPerson } from "@gym/db";
 import { revalidatePath } from "next/cache";
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { getAuth } from "@/lib/auth";
 import { asDesk, DESK_GYM_COOKIE, deskContext } from "@/lib/desk";
+import { KIOSK_COOKIE, KIOSK_COOKIE_MAX_AGE, kioskToken } from "@/lib/kiosk";
 
 export type DeskResult = { ok: true } | { ok: false; error: string };
 
@@ -60,8 +61,36 @@ export async function deskSwitchGymAction(data: FormData) {
   redirect("/desk");
 }
 
-/** Sign out and land back on the desk login, not the main sign-in page. */
+/** Sign out and land back on the desk login, or on self check-in if this iPad is a kiosk. */
 export async function deskSignOutAction() {
   await getAuth().api.signOut({ headers: await headers() });
+  redirect((await kioskToken()) ? "/kiosk" : "/desk");
+}
+
+/**
+ * Turn this device into the self check-in iPad: it gets its own device token
+ * and the staff login is signed out, so members tapping it can't reach the
+ * desk. Owner, admin and front desk only (RLS on kiosk_device).
+ */
+export async function deskStartKioskAction() {
+  const ctx = await deskContext();
+  if (ctx.state !== "ok") redirect("/desk");
+  const jar = await cookies();
+  const old = jar.get(KIOSK_COOKIE)?.value;
+  const token = await asDesk(async (tx) => {
+    if (old) await revokeKioskDevice(tx, old);
+    return createKioskDevice(tx, `${ctx.gym.name} iPad`, ctx.userId);
+  });
+  jar.set(KIOSK_COOKIE, token, { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: KIOSK_COOKIE_MAX_AGE });
+  await getAuth().api.signOut({ headers: await headers() });
+  redirect("/kiosk");
+}
+
+/** Stop using this device for self check-in. */
+export async function deskStopKioskAction() {
+  const jar = await cookies();
+  const token = jar.get(KIOSK_COOKIE)?.value;
+  if (token) await asDesk((tx) => revokeKioskDevice(tx, token));
+  jar.delete(KIOSK_COOKIE);
   redirect("/desk");
 }

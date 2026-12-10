@@ -1,5 +1,5 @@
 import { type AnyPgColumn, boolean, index, integer, pgEnum, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
-import { OFFICE, STAFF, configPolicies, hasRole, id, mine, or, tenantPolicies, timestamps } from "./_shared.ts";
+import { MANAGERS, OFFICE, STAFF, configPolicies, hasRole, id, mine, or, tenantPolicies, timestamps } from "./_shared.ts";
 import { discipline, location, tenant } from "./tenancy.ts";
 import { program } from "./billing.ts";
 import { person } from "./people.ts";
@@ -74,4 +74,26 @@ export const attendance = pgTable(
     ...timestamps,
   },
   (t) => [unique().on(t.sessionId, t.personId), index().on(t.tenantId, t.personId), ...tenantPolicies("attendance", { select: or(hasRole(STAFF), mine("person_id")), insert: or(hasRole(STAFF), mine("person_id")), update: hasRole(OFFICE), delete: hasRole(OFFICE) })],
+).enableRLS();
+
+/**
+ * A front iPad set up for member self check-in. The device holds a random
+ * token in a cookie (only its SHA-256 is stored) instead of a staff login,
+ * so members tapping it can't reach the desk or dashboard. Kiosk reads and
+ * check-ins go through app_kiosk_* functions (migration 0015), which only
+ * return first name, last initial and photo.
+ */
+export const kioskDevice = pgTable(
+  "kiosk_device",
+  {
+    id: id(),
+    tenantId: uuid("tenant_id").notNull().references(() => tenant.id),
+    name: text("name").notNull(),
+    tokenHash: text("token_hash").notNull().unique(),
+    createdByUserId: text("created_by_user_id"),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [index().on(t.tenantId), ...tenantPolicies("kiosk_device", { select: hasRole(OFFICE), insert: hasRole(OFFICE), update: hasRole(OFFICE), delete: hasRole(MANAGERS) })],
 ).enableRLS();

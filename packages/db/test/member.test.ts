@@ -11,6 +11,7 @@ import { bookSession, cancelBooking, checkIn, getMemberGym, listMemberSessions, 
 import * as s from "../src/schema/index.ts";
 import { bjjPreset, fitnessPreset, muayThaiPreset, seedGym } from "../src/seed-data.ts";
 import { GymError } from "../src/tenant.ts";
+import { createKioskDevice, kioskCheckIn, kioskInfo, kioskRoster, kioskSearch, kioskSessions, revokeKioskDevice, withKiosk } from "../src/kiosk.ts";
 import { deskCheckIn, deskRoster, deskSearch, deskSessions, deskUndoCheckIn } from "../src/desk.ts";
 import { uuidv7 } from "../src/uuid.ts";
 
@@ -67,7 +68,7 @@ describe("member app", { skip }, () => {
 
   after(async () => {
     for (const t of [
-      "attendance", "booking", "class_session", "class_type", "promotion_event", "member_rank", "rank", "rank_track", "membership", "benchmark_result", "benchmark",
+      "kiosk_device", "attendance", "booking", "class_session", "class_type", "promotion_event", "member_rank", "rank", "rank_track", "membership", "benchmark_result", "benchmark",
       "household_member", "household", "person_stage_event", "person", "membership_plan", "program", "discipline", "location", "role_assignment",
     ]) {
       await ownerSql.unsafe(`delete from ${t} where tenant_id = any($1)`, [tenants]);
@@ -232,5 +233,49 @@ describe("member app", { skip }, () => {
     const found = await as(u.desk, mt, (tx) => deskSearch(tx, "maya"));
     assert.ok(found.some((p) => p.id === maya));
     assert.deepEqual(await as(u.desk, mt, (tx) => deskSearch(tx, "m")), []);
+  });
+
+  test("self check-in kiosk: device token only, short names, books walk-ins, revocable", async () => {
+    const id = await makeSession(10, { startsInMin: 30 });
+    const later = await makeSession(10, { startsInMin: 300 });
+    await as(u.maya, mt, (tx) => bookSession(tx, id, maya));
+
+    // Members and coaches can't create kiosks; front desk can.
+    await assert.rejects(as(u.maya, mt, (tx) => createKioskDevice(tx, "x", u.maya)));
+    const token = await as(u.desk, mt, (tx) => createKioskDevice(tx, "Front iPad", u.desk));
+    const k = <T,>(fn: Parameters<typeof withKiosk<T>>[0]) => withKiosk(fn, app);
+
+    assert.equal(await k((tx) => kioskInfo(tx, "nope-not-a-real-token-123456")), null);
+    const info = await k((tx) => kioskInfo(tx, token));
+    assert.equal(info!.deviceName, "Front iPad");
+
+    const sessions = await k((tx) => kioskSessions(tx, token));
+    assert.equal(sessions.find((x) => x.id === id)!.open, true);
+    assert.equal(sessions.find((x) => x.id === later)!.open, false);
+
+    const roster = await k((tx) => kioskRoster(tx, token, id));
+    assert.equal(roster.length, 1);
+    assert.match(roster[0]!.displayName, /^Maya [A-Z]\.$/);
+
+    assert.equal(await k((tx) => kioskCheckIn(tx, token, id, maya)), "checked_in");
+    assert.equal(await k((tx) => kioskCheckIn(tx, token, id, maya)), "already");
+    // Walk-in found by search gets booked and checked in.
+    const found = await k((tx) => kioskSearch(tx, token, "jor"));
+    assert.ok(found.some((p) => p.id === jordan));
+    assert.equal(await k((tx) => kioskCheckIn(tx, token, id, jordan)), "checked_in");
+    await assert.rejects(k((tx) => kioskCheckIn(tx, token, later, maya)), (e: unknown) => e instanceof GymError && e.code === "too_early");
+
+    const [att] = await ownerSql<{ n: number }[]>`select count(*)::int as n from attendance where session_id = ${id} and method = 'kiosk'`;
+    assert.equal(att!.n, 2);
+    const [log] = await ownerSql<{ actor: string }[]>`select actor_user_id as actor from audit_log where table_name = 'attendance' and tenant_id = ${mt} order by id desc limit 1`;
+    assert.match(log!.actor, /^kiosk:/);
+
+    // Another gym's session can't be reached with this token.
+    const [other] = await ownerSql<{ id: string }[]>`select id from class_session where tenant_id = ${fit} limit 1`;
+    await assert.rejects(k((tx) => kioskCheckIn(tx, token, other!.id, maya)));
+
+    assert.equal(await as(u.desk, mt, (tx) => revokeKioskDevice(tx, token)), true);
+    assert.equal(await k((tx) => kioskInfo(tx, token)), null);
+    await assert.rejects(k((tx) => kioskSessions(tx, token)));
   });
 });
