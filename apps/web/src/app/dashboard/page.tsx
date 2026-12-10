@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { NeedsAttention } from "@/components/dash/attention";
+import { QuickSaleTiles } from "@/components/dash/checkout";
 import { Badge, PageHeader, Panel, Stat, money } from "@/components/dash/ui";
 import { classes, kpis, leadColumns, revenueTrend } from "@/mock/data";
 
@@ -9,6 +10,8 @@ export default function DashboardHome() {
   return (
     <>
       <PageHeader title="Good morning" subtitle="Friday, December 4 · here's 3 Lions today" />
+
+      <QuickSaleTiles />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Stat label="Revenue this month" value={money(kpis.mrr)} sub={<span className="text-emerald-600">▲ {growth.toFixed(1)}% vs Nov</span>} href="/dashboard/reports" />

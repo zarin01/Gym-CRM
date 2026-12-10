@@ -1,8 +1,12 @@
 import { sql } from "drizzle-orm";
-import { type AnyPgColumn, index, pgEnum, pgPolicy, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, index, jsonb, pgEnum, pgPolicy, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { BUSINESS_TYPES, DISCIPLINE_FAMILIES, type GymSettings } from "../business-types.ts";
 import { MANAGERS, OFFICE, appRole, configPolicies, hasRole, id, tenantPolicies, timestamps } from "./_shared.ts";
 import { user } from "./auth.ts";
 import { person } from "./people.ts";
+
+/** Martial arts, fitness, golf... Drives wording and features (see business-types.ts). */
+export const businessType = pgEnum("business_type", BUSINESS_TYPES);
 
 export const tenant = pgTable(
   "tenant",
@@ -13,6 +17,9 @@ export const tenant = pgTable(
     timezone: text("timezone").notNull().default("America/Los_Angeles"),
     currency: text("currency").notNull().default("USD"),
     stripeAccountId: text("stripe_account_id"),
+    businessType: businessType("business_type").notNull().default("martial_arts"),
+    /** Per-gym overrides on top of the business type: features, terms, announcement. */
+    settings: jsonb("settings").$type<GymSettings>().notNull().default({}),
     ...timestamps,
   },
   () => [
@@ -110,9 +117,9 @@ export const invite = pgTable(
   ],
 ).enableRLS();
 
-export const disciplineFamily = pgEnum("discipline_family", ["striking", "grappling", "mma", "movement"]);
+export const disciplineFamily = pgEnum("discipline_family", DISCIPLINE_FAMILIES);
 
-/** Disciplines are rows, not tables: Muay Thai today, BJJ or parkour later. */
+/** Disciplines are rows, not tables: Muay Thai, BJJ, strength, golf... */
 export const discipline = pgTable(
   "discipline",
   {
