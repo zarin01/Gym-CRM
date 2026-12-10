@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { type AnyPgColumn, index, jsonb, pgEnum, pgPolicy, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { type AnyPgColumn, check, index, jsonb, pgEnum, pgPolicy, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { BUSINESS_TYPES, DISCIPLINE_FAMILIES, type GymSettings } from "../business-types.ts";
 import { MANAGERS, OFFICE, appRole, configPolicies, hasRole, id, tenantPolicies, timestamps } from "./_shared.ts";
 import { user } from "./auth.ts";
@@ -22,7 +22,10 @@ export const tenant = pgTable(
     settings: jsonb("settings").$type<GymSettings>().notNull().default({}),
     ...timestamps,
   },
-  () => [
+  (t) => [
+    // Settings are validated in app code (settings.ts); the database still refuses
+    // anything that isn't a JSON object or is unreasonably large.
+    check("tenant_settings_shape", sql`jsonb_typeof(${t.settings}) = 'object' and pg_column_size(${t.settings}) <= 32768`),
     // Visible only to people who belong to this gym; only owners edit it.
     // New gyms are created through app_create_tenant() (migration 0000).
     pgPolicy("tenant_select", { for: "select", to: appRole, using: sql.raw("id = (select app_tenant()) and (select app_in_tenant())") }),

@@ -22,6 +22,27 @@ differs between them is **data and config, not code paths**.
 | Kids / families | Yes | Off by default | Yes |
 | Resource booking | No | No | Tee times (planned) |
 
+## Setup wizard and settings
+
+- New gyms land on `/g/<slug>/setup` after "Create gym". The owner picks what
+  they teach (S&C, MMA, BJJ, Boxing, Kickboxing, Muay Thai, several allowed),
+  a rank system per art, kids/sparring, staff title, inventory and starter plans.
+- `packages/db/src/setup.ts` is pure: `parseSetupAnswers` validates the answers,
+  `planSetup` turns them into a business type, a settings patch and starter
+  rows. `applyGymSetup` (`gym-settings.ts`) writes it in one transaction. It's
+  additive: running setup again only adds missing rows, never duplicates.
+- `/g/<slug>/settings` edits the same settings by section.
+- **How settings are stored:** defaults in code (`business-types.ts`), each gym's
+  overrides in `tenant.settings`. Only overrides are stored; a value equal to the
+  default is cleared, so changing a default reaches every gym that never touched it.
+  Every write goes through `parseGymSettings` (`settings.ts`), which drops unknown
+  keys and bad values. Owner-only in the app (`gym.settings`) and in RLS, row
+  locked while merging, audit-logged by trigger, and a check constraint keeps the
+  column a JSON object under 32 KB. No secrets in settings: everyone in the gym
+  can read them.
+- Adding a setting: add it to `GymSettings`, parse it in `parseGymSettings`, add a
+  test, then a field on the settings page.
+
 ## Building blocks
 
 - **Disciplines, programs, class types** are rows. A new art is new rows.

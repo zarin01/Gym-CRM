@@ -5,7 +5,10 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./schema": "./src/schema/index.ts"
+    "./schema": "./src/schema/index.ts",
+    "./setup": "./src/setup.ts",
+    "./settings": "./src/settings.ts",
+    "./business-types": "./src/business-types.ts"
   },
   "scripts": {
     "generate": "drizzle-kit generate",

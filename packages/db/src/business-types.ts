@@ -112,7 +112,33 @@ export const businessTypes: Record<BusinessType, BusinessTypeDef> = {
   },
 };
 
-/** Per-gym overrides stored in tenant.settings. Everything optional. */
+export const INVENTORY_MODES = ["none", "desk", "shop"] as const;
+export type InventoryMode = (typeof INVENTORY_MODES)[number];
+export const INVENTORY_CATEGORIES = ["gear", "apparel", "nutrition", "rentals", "equipment"] as const;
+export type InventoryCategory = (typeof INVENTORY_CATEGORIES)[number];
+
+export type InventorySettings = {
+  /** none: no retail. desk: a few items rung up at the desk. shop: a full pro shop. */
+  mode: InventoryMode;
+  categories: InventoryCategory[];
+  /** Count stock on hand and take it down on each sale. */
+  trackStock: boolean;
+  /** Flag items at or under their reorder point. */
+  lowStockAlerts: boolean;
+};
+
+/** Written by the setup wizard. Its presence means first-run setup is done. */
+export type SetupRecord = {
+  completedAt: string;
+  /** Setup-wizard discipline keys the owner picked (see setup.ts). */
+  disciplines: string[];
+};
+
+/**
+ * Per-gym overrides stored in tenant.settings. Everything optional.
+ * Every write goes through parseGymSettings (settings.ts), which drops anything
+ * not described here, so this type is the whole contract.
+ */
 export type GymSettings = {
   features?: Partial<Features>;
   terms?: Partial<Terms>;
@@ -120,6 +146,8 @@ export type GymSettings = {
   announcement?: string;
   /** Brand colour for the member app (hex). */
   brandColor?: string;
+  inventory?: InventorySettings;
+  setup?: SetupRecord;
 };
 
 export type GymConfig = {

@@ -18,3 +18,6 @@ export * from "./member.ts";
 export * from "./time.ts";
 export * from "./desk.ts";
 export * from "./kiosk.ts";
+export * from "./settings.ts";
+export * from "./setup.ts";
+export * from "./gym-settings.ts";
