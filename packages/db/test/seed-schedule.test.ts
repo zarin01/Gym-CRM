@@ -41,7 +41,7 @@ describe("seed + schedule", { skip }, () => {
   after(async () => {
     const ids = [tenantId, otherTenant].filter(Boolean);
     for (const t of [
-      "attendance", "booking", "class_session", "class_type", "member_rank", "rank", "rank_track", "membership",
+      "attendance", "booking", "class_session", "class_type", "promotion_event", "member_rank", "rank", "rank_track", "membership", "benchmark_result", "benchmark",
       "household_member", "household", "person_stage_event", "person", "membership_plan", "program", "discipline", "location", "role_assignment",
     ]) {
       await ownerSql.unsafe(`delete from ${t} where tenant_id = any($1)`, [ids]);
@@ -61,8 +61,8 @@ describe("seed + schedule", { skip }, () => {
       select (select count(*)::int from person where tenant_id = ${tenantId}) as people,
              (select count(*)::int from class_session where tenant_id = ${tenantId}) as sessions,
              (select count(*)::int from member_rank where tenant_id = ${tenantId}) as ranks`;
-    assert.equal(c!.people, 24);
-    assert.equal(c!.sessions, 36);
+    assert.equal(c!.people, 27); // 3 coaches, 16 adults, 5 kids, 3 leads
+    assert.equal(c!.sessions, 36 + 72); // 2 weeks ahead + 8 weeks of history (half the timetable)
     assert.equal(c!.ranks, 21);
   });
 

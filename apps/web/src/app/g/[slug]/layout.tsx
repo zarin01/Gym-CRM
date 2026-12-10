@@ -15,6 +15,7 @@ export default async function GymLayout({ children, params }: { children: React.
             <Link href={`/g/${slug}`}>Overview</Link>
             {can(ctx.roles, "member.invite") && <Link href={`/g/${slug}/team`}>Team & invites</Link>}
             {can(ctx.roles, "audit.view") && <Link href={`/g/${slug}/activity`}>Activity</Link>}
+            {can(ctx.roles, "gym.settings") && <Link href={`/g/${slug}/settings`}>Settings</Link>}
           </nav>
           <span className="ml-auto text-xs text-zinc-500">{ctx.roles.map((r) => roleLabels[r]).join(", ")}</span>
           <Link href="/account/security" className="text-sm text-zinc-500 hover:text-zinc-900">Security</Link>
