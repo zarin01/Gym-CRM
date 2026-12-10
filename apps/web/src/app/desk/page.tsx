@@ -1,9 +1,7 @@
-import Link from "next/link";
 import { deskRoster, deskSessions, startOfZonedDay, withContext } from "@gym/db";
 import { AuthForm, Field } from "@/components/auth/form";
 import { BotFields } from "@/components/auth/bot-fields";
 import { deskContext } from "@/lib/desk";
-import { kioskToken } from "@/lib/kiosk";
 import { signIn } from "../(auth)/actions";
 import { deskSignOutAction } from "./actions";
 import { DeskView } from "./view";
@@ -26,11 +24,6 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
             <BotFields action="sign_in" />
           </AuthForm>
           <p className="mt-6 text-xs text-zinc-500">Use a front desk, coach or owner login. This computer stays signed in until someone signs out.</p>
-          {(await kioskToken()) && (
-            <Link href="/kiosk" className="mt-4 block border-t border-zinc-100 pt-4 text-sm font-medium text-zinc-700 hover:text-zinc-900">
-              ← Back to self check-in
-            </Link>
-          )}
         </div>
       </main>
     );
@@ -77,7 +70,6 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
       selectedId={data.selected?.id ?? null}
       roster={data.roster}
       nowIso={now.toISOString()}
-      kioskHere={(await kioskToken()) !== null}
     />
   );
 }

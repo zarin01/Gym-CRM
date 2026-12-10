@@ -1,7 +1,8 @@
 // Self check-in kiosk: a front iPad members tap to check themselves in.
-// Staff turn a device into a kiosk from the front desk (RLS: owner, admin,
-// front desk). After that the device carries only a random token, never a
-// staff login; reads and check-ins go through app_kiosk_* (migration 0015).
+// Staff make a secret per-gym link from the front desk (RLS: owner, admin,
+// front desk); the link carries a random token, never a staff login. Opening
+// it shows today's classes; reads and check-ins go through app_kiosk_*
+// (migration 0015), which check the token's hash.
 import { createHash, randomBytes } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { getDb, type Db, type Tx } from "./client.ts";
@@ -31,6 +32,14 @@ export async function createKioskDevice(tx: Tx, name: string, userId: string): P
     insert into kiosk_device (id, tenant_id, name, token_hash, created_by_user_id)
     values (gen_random_uuid(), app_tenant(), ${name.slice(0, 60) || "Front iPad"}, ${hashKioskToken(token)}, ${userId})`);
   return token;
+}
+
+/** Staff only (RLS). Turns off every check-in link for the gym. Returns how many. */
+export async function revokeAllKioskDevices(tx: Tx): Promise<number> {
+  const rows = await tx.execute(sql`
+    update kiosk_device set revoked_at = now(), updated_at = now()
+    where tenant_id = app_tenant() and revoked_at is null returning id`);
+  return rows.length;
 }
 
 /** Staff only (RLS). Turns a kiosk off for good. */

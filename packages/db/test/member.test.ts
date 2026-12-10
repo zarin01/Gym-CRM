@@ -11,7 +11,7 @@ import { bookSession, cancelBooking, checkIn, getMemberGym, listMemberSessions, 
 import * as s from "../src/schema/index.ts";
 import { bjjPreset, fitnessPreset, muayThaiPreset, seedGym } from "../src/seed-data.ts";
 import { GymError } from "../src/tenant.ts";
-import { createKioskDevice, kioskCheckIn, kioskInfo, kioskRoster, kioskSearch, kioskSessions, revokeKioskDevice, withKiosk } from "../src/kiosk.ts";
+import { createKioskDevice, revokeAllKioskDevices, kioskCheckIn, kioskInfo, kioskRoster, kioskSearch, kioskSessions, revokeKioskDevice, withKiosk } from "../src/kiosk.ts";
 import { deskCheckIn, deskRoster, deskSearch, deskSessions, deskUndoCheckIn } from "../src/desk.ts";
 import { uuidv7 } from "../src/uuid.ts";
 
@@ -277,5 +277,8 @@ describe("member app", { skip }, () => {
     assert.equal(await as(u.desk, mt, (tx) => revokeKioskDevice(tx, token)), true);
     assert.equal(await k((tx) => kioskInfo(tx, token)), null);
     await assert.rejects(k((tx) => kioskSessions(tx, token)));
+    const t2 = await as(u.desk, mt, (tx) => createKioskDevice(tx, "Link", u.desk));
+    assert.equal(await as(u.desk, mt, revokeAllKioskDevices), 1);
+    assert.equal(await k((tx) => kioskInfo(tx, t2)), null);
   });
 });

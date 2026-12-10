@@ -11,12 +11,14 @@ import { PersonPhoto } from "@/components/person-photo";
 import { kioskCheckInAction, kioskSearchAction } from "./actions";
 
 export function KioskView({
+  token,
   gymName,
   timezone,
   sessions,
   selectedId,
   roster,
 }: {
+  token: string;
   gymName: string;
   timezone: string;
   sessions: KioskSession[];
@@ -52,7 +54,7 @@ export function KioskView({
   const checkIn = (p: KioskPerson) =>
     start(async () => {
       if (!selected) return;
-      const r = await kioskCheckInAction(selected.id, p.id);
+      const r = await kioskCheckInAction(token, selected.id, p.id);
       setConfirm(null);
       setQ("");
       if (r.ok) {
@@ -79,7 +81,7 @@ export function KioskView({
             return (
               <Link
                 key={s.id}
-                href={`/kiosk?s=${s.id}`}
+                href={`/kiosk/${token}?s=${s.id}`}
                 replace
                 scroll={false}
                 aria-current={active ? "true" : undefined}
@@ -122,17 +124,12 @@ export function KioskView({
             <PeopleGrid people={roster} onPick={setConfirm} />
             {!roster.length && <p className="py-6 text-lg text-zinc-500">No one has booked yet. Find your name below.</p>}
 
-            <Search q={q} setQ={setQ} onPick={setConfirm} />
+            <Search token={token} q={q} setQ={setQ} onPick={setConfirm} />
           </>
         )}
         {!open.length && next && selected?.id !== next.id && <p className="mt-6 text-center text-zinc-500">Next class: {next.name} at {fmt(next.startsAt)}</p>}
       </main>
 
-      <footer className="flex justify-end px-4 pb-3">
-        <Link href="/desk" className="px-2 py-1 text-xs text-zinc-400 hover:text-zinc-700">
-          Staff
-        </Link>
-      </footer>
 
       {confirm && selected && (
         <Overlay>
@@ -197,7 +194,7 @@ function PeopleGrid({ people, onPick }: { people: KioskPerson[]; onPick: (p: Kio
   );
 }
 
-function Search({ q, setQ, onPick }: { q: string; setQ: (v: string) => void; onPick: (p: KioskPerson) => void }) {
+function Search({ token, q, setQ, onPick }: { token: string; q: string; setQ: (v: string) => void; onPick: (p: KioskPerson) => void }) {
   const [results, setResults] = useState<KioskPerson[]>([]);
   const seq = useRef(0);
   useEffect(() => {
@@ -208,11 +205,11 @@ function Search({ q, setQ, onPick }: { q: string; setQ: (v: string) => void; onP
     }
     const n = ++seq.current;
     const t = setTimeout(async () => {
-      const r = await kioskSearchAction(term);
+      const r = await kioskSearchAction(token, term);
       if (n === seq.current) setResults(r);
     }, 200);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [q, token]);
 
   return (
     <section className="mt-8 border-t border-zinc-200 pt-6">

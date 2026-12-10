@@ -9,7 +9,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { type Customer, useCheckout } from "@/components/dash/checkout";
 import { Icon } from "@/components/icon";
 import { PersonPhoto } from "@/components/person-photo";
-import { deskCheckInAction, deskSearchAction, deskSignOutAction, deskStartKioskAction, deskStopKioskAction, deskSwitchGymAction, deskUndoAction } from "./actions";
+import { deskCheckInAction, deskSearchAction, deskNewKioskLinkAction, deskSignOutAction, deskSwitchGymAction, deskTurnOffKioskAction, deskUndoAction } from "./actions";
 
 type Gym = { slug: string; name: string; timezone: string };
 
@@ -22,7 +22,6 @@ export function DeskView({
   selectedId,
   roster,
   nowIso,
-  kioskHere,
 }: {
   gym: Gym;
   gyms: { slug: string; name: string }[];
@@ -32,7 +31,6 @@ export function DeskView({
   selectedId: string | null;
   roster: DeskRosterEntry[];
   nowIso: string;
-  kioskHere: boolean;
 }) {
   const router = useRouter();
   const selected = sessions.find((s) => s.id === selectedId) ?? null;
@@ -54,7 +52,7 @@ export function DeskView({
 
   return (
     <div className="flex h-screen flex-col">
-      <TopBar gym={gym} gyms={gyms} email={email} kiosk={canUndo ? (kioskHere ? "on" : "off") : null} today={today} selected={selected} onNotice={setNotice} fmt={fmt} />
+      <TopBar gym={gym} gyms={gyms} email={email} canKiosk={canUndo} today={today} selected={selected} onNotice={setNotice} fmt={fmt} />
 
       <div className="flex min-h-0 flex-1">
         {/* Today's classes */}
@@ -93,7 +91,7 @@ function TopBar({
   gym,
   gyms,
   email,
-  kiosk,
+  canKiosk,
   today,
   selected,
   onNotice,
@@ -102,7 +100,7 @@ function TopBar({
   gym: Gym;
   gyms: { slug: string; name: string }[];
   email: string;
-  kiosk: "on" | "off" | null;
+  canKiosk: boolean;
   today: string;
   selected: DeskSession | null;
   onNotice: (n: { tone: "ok" | "err"; text: string }) => void;
@@ -147,29 +145,12 @@ function TopBar({
         <summary className="flex h-9 cursor-pointer list-none items-center rounded-md px-2 text-zinc-300 hover:bg-white/10 hover:text-white" aria-label="Menu">
           <Icon name="settings" className="h-5 w-5" />
         </summary>
-        <div className="absolute top-11 right-0 z-30 w-60 border border-zinc-200 bg-white text-sm text-zinc-800 shadow-lg">
+        <div className="absolute top-11 right-0 z-30 w-72 border border-zinc-200 bg-white text-sm text-zinc-800 shadow-lg">
           <p className="truncate border-b border-zinc-100 px-3 py-2 text-xs text-zinc-500">Signed in as {email}</p>
           <Link href="/dashboard" className="block px-3 py-2 hover:bg-zinc-50">
             Open dashboard
           </Link>
-          {kiosk === "off" && (
-            <form action={deskStartKioskAction} className="border-t border-zinc-100">
-              <button className="block w-full px-3 py-2 text-left hover:bg-zinc-50">
-                Use this iPad for self check-in
-                <span className="block text-xs text-zinc-500">Signs you out and shows the member check-in screen</span>
-              </button>
-            </form>
-          )}
-          {kiosk === "on" && (
-            <>
-              <Link href="/kiosk" className="block border-t border-zinc-100 px-3 py-2 hover:bg-zinc-50">
-                Back to self check-in
-              </Link>
-              <form action={deskStopKioskAction}>
-                <button className="block w-full px-3 py-2 text-left hover:bg-zinc-50">Turn off self check-in on this iPad</button>
-              </form>
-            </>
-          )}
+          {canKiosk && <KioskLinkItem onNotice={onNotice} />}
           <form action={deskSignOutAction} className="border-t border-zinc-100">
             <button className="block w-full px-3 py-2 text-left hover:bg-zinc-50">Sign out</button>
           </form>
@@ -248,6 +229,51 @@ function Search({ selected, onNotice, fmt }: { selected: DeskSession | null; onN
           {!results.length && <p className="px-3 py-3 text-sm text-zinc-500">No one matches “{q.trim()}”.</p>}
         </div>
       )}
+    </div>
+  );
+}
+
+/** Menu item: make the gym's self check-in link for the front iPad, or turn it off. */
+function KioskLinkItem({ onNotice }: { onNotice: (n: { tone: "ok" | "err"; text: string }) => void }) {
+  const [url, setUrl] = useState<string | null>(null);
+  const [pending, start] = useTransition();
+  const make = () =>
+    start(async () => {
+      const r = await deskNewKioskLinkAction();
+      if (r.ok) setUrl(`${window.location.origin}${r.path}`);
+      else onNotice({ tone: "err", text: r.error });
+    });
+  const off = () =>
+    start(async () => {
+      const r = await deskTurnOffKioskAction();
+      setUrl(null);
+      onNotice(r.ok ? { tone: "ok", text: r.count ? "Check-in link turned off" : "No check-in link was on" } : { tone: "err", text: r.error });
+    });
+  return (
+    <div className="border-t border-zinc-100 px-3 py-2">
+      <p className="font-medium">Self check-in link</p>
+      <p className="text-xs text-zinc-500">Open it on the front iPad and bookmark it. No login needed. A new link turns the old one off.</p>
+      {url && (
+        <div className="mt-2 space-y-1.5">
+          <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label="Check-in link" className="w-full border border-zinc-300 bg-zinc-50 px-2 py-1 font-mono text-[11px]" />
+          <div className="flex gap-2">
+            <button type="button" onClick={() => navigator.clipboard?.writeText(url).then(() => onNotice({ tone: "ok", text: "Link copied" }))} className="rounded-md bg-zinc-900 px-2.5 py-1 text-xs font-semibold text-white">
+              Copy
+            </button>
+            <a href={url} className="rounded-md border border-zinc-300 px-2.5 py-1 text-xs font-medium">
+              Open here
+            </a>
+          </div>
+        </div>
+      )}
+      <div className="mt-2 flex gap-3 text-xs">
+        <button type="button" disabled={pending} onClick={make} className="font-semibold text-zinc-900 underline disabled:opacity-50">
+          {url ? "Make another" : "Get link"}
+        </button>
+        <button type="button" disabled={pending} onClick={off} className="text-zinc-500 underline disabled:opacity-50">
+          Turn off
+        </button>
+      </div>
     </div>
   );
 }
