@@ -25,7 +25,7 @@ scripts/restore-drill.sh  Restores the newest backup into a throwaway Postgres a
 
 ```bash
 pnpm install
-pnpm dev                  # http://localhost:3000  (mockups need no database)
+pnpm dev                  # http://localhost:3000  (dashboard mockups need no database; /app does)
 ```
 
 With a database:
@@ -34,8 +34,10 @@ With a database:
 cp .env.example .env      # fill BETTER_AUTH_SECRET and FIELD_ENCRYPTION_KEYS
 docker compose up -d      # Postgres 16, creates the gymcrm_app role
 pnpm db:migrate
-pnpm db:seed              # 3 Lions pilot gym with fake people, classes, bookings, ranks
-                          # SEED_OWNER_EMAILS=you@example.com makes your login its owner (sign up first)
+pnpm db:seed              # 3 demo gyms: 3 Lions Muay Thai, Tidewater Jiu-Jitsu, Forge S&C (all fake)
+                          # SEED_OWNER_EMAILS=you@example.com makes your login their owner and links it
+                          # to the demo member (Maya Torres), so /app shows real data. Sign up first.
+                          # Re-running skips gyms that exist and only adds the login link.
 pnpm --filter @gym/db test   # database tests (isolation, roles, invites, audit log, encryption, erasure, jobs, rate limits)
 pnpm test                 # unit tests (email, error reporting, CSP/CSRF, client IP, API client, mobile launch)
 pnpm e2e                  # browser tests; needs `pnpm build` first

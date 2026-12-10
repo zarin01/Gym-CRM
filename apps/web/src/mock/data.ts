@@ -254,6 +254,22 @@ export const inventory = [
   { name: "Mouthguard", sku: "MTH-01", onHand: 18, reorder: 10, price: 15 },
 ];
 
+/** Passes and plans the front desk sells from Checkout. Prices in dollars. */
+export type QuickSale = { id: string; name: string; detail: string; price: number; kind: "trial" | "drop_in" | "punch_card" | "membership" | "private"; needsPerson: boolean };
+
+export const quickSales: QuickSale[] = [
+  { id: "qs-drop", name: "Day pass", detail: "One class or open mat, today", price: 25, kind: "drop_in", needsPerson: false },
+  { id: "qs-trial", name: "Free trial", detail: "First class free, books them in", price: 0, kind: "trial", needsPerson: true },
+  { id: "qs-p5", name: "5-class punch card", detail: "Expires in 3 months", price: 110, kind: "punch_card", needsPerson: true },
+  { id: "qs-p10", name: "10-class punch card", detail: "Expires in 6 months", price: 200, kind: "punch_card", needsPerson: true },
+  { id: "qs-unl", name: "Unlimited Adult", detail: "Monthly, first month today", price: 179, kind: "membership", needsPerson: true },
+  { id: "qs-kids", name: "Kids Program", detail: "Monthly, first month today", price: 149, kind: "membership", needsPerson: true },
+  { id: "qs-pvt", name: "Private lesson", detail: "60 min with any coach", price: 80, kind: "private", needsPerson: true },
+];
+
+/** Retail sales tax for shop items (placeholder; set per gym in Settings later). */
+export const retailTaxRate = 0.0825;
+
 export const automations = [
   { name: "Trial booked confirmation", trigger: "Trial booked", channel: "SMS + Email", on: true, sent: 42 },
   { name: "Trial no-show: want to rebook?", trigger: "No-show, next morning", channel: "SMS", on: true, sent: 9 },
