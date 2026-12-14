@@ -17,6 +17,8 @@ export const person = pgTable(
     lastName: text("last_name").notNull(),
     email: text("email"),
     phone: text("phone"),
+    /** Profile picture (front desk, rosters). Null shows a generated avatar. */
+    photoUrl: text("photo_url"),
     dob: date("dob"),
     lifecycleStage: lifecycleStage("lifecycle_stage").notNull().default("lead"),
     homeLocationId: uuid("home_location_id").references(() => location.id),
@@ -51,7 +53,6 @@ export const household = pgTable(
     tenantId: uuid("tenant_id").notNull().references(() => tenant.id),
     name: text("name").notNull(),
     billingOwnerPersonId: uuid("billing_owner_person_id").references(() => person.id),
-    stripeCustomerId: text("stripe_customer_id"),
     ...timestamps,
   },
   (t) => [index().on(t.tenantId), ...tenantPolicies("household", { select: or(hasRole(STAFF), sql.raw("id in (select unnest(app_my_household_ids()))")), insert: hasRole(OFFICE), update: hasRole(OFFICE), delete: hasRole(MANAGERS) })],

@@ -20,7 +20,8 @@ export function buildCsp(nonce: string, opts: { dev: boolean; https: boolean }):
     "manifest-src": ["'self'"],
     "object-src": ["'none'"],
     "base-uri": ["'self'"],
-    "form-action": ["'self'"],
+    // Stripe's hosted onboarding and card pages: we redirect there after a form post.
+    "form-action": ["'self'", "https://connect.stripe.com", "https://checkout.stripe.com"],
     "frame-ancestors": ["'none'"],
   };
   const parts = Object.entries(directives).map(([k, v]) => `${k} ${v.join(" ")}`);

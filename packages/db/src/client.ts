@@ -38,8 +38,27 @@ export type Context = {
 export async function withContext<T>(ctx: Context, fn: (tx: Tx) => Promise<T>, db: Db = getDb()): Promise<T> {
   if (ctx.tenantId !== undefined && !UUID_RE.test(ctx.tenantId)) throw new Error("withContext: tenantId must be a UUID");
   if (!ctx.userId) throw new Error("withContext: userId is required");
+  if (RESERVED_USER.test(ctx.userId)) throw new Error("withContext: reserved user id");
   return db.transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.tenant_id', ${ctx.tenantId ?? ""}, true), set_config('app.user_id', ${ctx.userId}, true)`);
+    return fn(tx);
+  });
+}
+
+const RESERVED_USER = /^(system|kiosk):/;
+export const SYSTEM_BILLING_USER = "system:billing";
+
+/**
+ * Billing work with no signed-in user (autopay, retries, Stripe webhooks,
+ * reconciliation). Acts with owner rights at this one gym (app_roles(),
+ * migration 0018) and the audit log records "system:billing". Only call it
+ * after verifying who asked: a Stripe signature, the cron secret, or a
+ * permission check in the caller's own context.
+ */
+export async function withSystemContext<T>(tenantId: string, fn: (tx: Tx) => Promise<T>, db: Db = getDb()): Promise<T> {
+  if (!UUID_RE.test(tenantId)) throw new Error("withSystemContext: tenantId must be a UUID");
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select set_config('app.tenant_id', ${tenantId}, true), set_config('app.user_id', ${SYSTEM_BILLING_USER}, true)`);
     return fn(tx);
   });
 }

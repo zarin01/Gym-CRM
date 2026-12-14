@@ -39,12 +39,12 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
         </p>
       )}
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
+      <section className="rounded-lg border border-zinc-200 bg-white p-6 shadow-sm">
         <h2 className="mb-3 font-semibold">Two-step sign-in</h2>
         <TwoFactorPanel enabled={twoFactorOn} />
       </section>
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
+      <section className="rounded-lg border border-zinc-200 bg-white p-6 shadow-sm">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-semibold">Where you're signed in</h2>
           {sessions.length > 1 && (
@@ -71,7 +71,7 @@ export default async function SecurityPage({ searchParams }: { searchParams: Pro
         </ul>
       </section>
 
-      <section className="rounded-2xl border border-zinc-200 bg-white p-6 shadow-sm">
+      <section className="rounded-lg border border-zinc-200 bg-white p-6 shadow-sm">
         <h2 className="font-semibold">Your data</h2>
         <p className="mt-1 text-sm text-zinc-600">Download everything your gyms hold about you, as a JSON file.</p>
         <a href="/account/export" className="mt-3 inline-block rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold hover:bg-zinc-50">Download my data</a>

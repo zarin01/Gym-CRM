@@ -1,15 +1,33 @@
 import "server-only";
-import { type Db, enqueueJob, type Job, type JobHandler, PermanentJobError, runJobs, type Tx } from "@gym/db";
+import { billingTenants, type Db, enqueueJob, getDb, type Job, type JobHandler, localDate, PermanentJobError, reconcile, runAutopay, runJobs, sql, type Tx } from "@gym/db";
 import { type Email, EmailError, sendEmail } from "@gym/email";
 import { after } from "next/server";
 import { reportError } from "./observability/sentry";
+import { paymentProvider } from "./payments";
 
-/**
- * Job handlers. Billing (charge retries, dunning) and nightly Stripe
- * reconciliation register here when Stripe lands; the queue, retries and
- * dead-job alerts are already in place for them.
- */
+const billingPayload = (job: Job) => {
+  const tenantId = (job.payload as { tenantId?: string }).tenantId;
+  if (!tenantId) throw new PermanentJobError("missing tenantId");
+  const provider = paymentProvider();
+  if (!provider) throw new PermanentJobError("payments not configured");
+  return { tenantId, provider };
+};
+
+/** Job handlers. Billing jobs are queued per gym by scheduleBilling(). */
 export const handlers: Record<string, JobHandler> = {
+  // Bill what's due today and charge new invoices and due retries. Idempotent.
+  "billing.autopay": async (job) => {
+    const { tenantId, provider } = billingPayload(job);
+    await runAutopay(provider, tenantId);
+  },
+  // Compare the last 3 days with Stripe and fix what the webhooks missed.
+  "billing.reconcile": async (job) => {
+    const { tenantId, provider } = billingPayload(job);
+    const r = await reconcile(provider, tenantId);
+    if (r?.issues.length) {
+      await reportError({ platform: "node", type: "BillingMismatch", message: `${r.issues.length} reconciliation issue(s): ${r.issues.map((i) => i.kind).join(", ")}`, tags: { area: "billing", tenant: tenantId } });
+    }
+  },
   "email.send": async (job: Job) => {
     try {
       await sendEmail(job.payload as Email);
@@ -59,4 +77,24 @@ export function kickJobs() {
  */
 export async function queueEmail(txOrDb: Tx | Db, email: Email, key?: string): Promise<void> {
   await enqueueJob(txOrDb, "email.send", { ...email, idempotencyKey: email.idempotencyKey ?? key }, { key: key ? `email:${key}` : undefined });
+}
+
+/**
+ * Called by the every-minute cron. Queues one autopay job per gym per hour and
+ * one reconciliation per gym per local day. Job keys make repeats no-ops, so
+ * it doesn't matter how often the cron fires.
+ */
+export async function scheduleBilling(now = new Date()): Promise<number> {
+  const provider = paymentProvider();
+  if (!provider) return 0;
+  const db = getDb();
+  const hour = now.toISOString().slice(0, 13);
+  let queued = 0;
+  for (const g of await billingTenants(provider, db)) {
+    await enqueueJob(db, "billing.autopay", { tenantId: g.tenantId }, { key: `billing:autopay:${g.tenantId}:${hour}`, maxAttempts: 3 });
+    await enqueueJob(db, "billing.reconcile", { tenantId: g.tenantId }, { key: `billing:reconcile:${g.tenantId}:${localDate(now, g.timezone)}`, maxAttempts: 5 });
+    queued++;
+  }
+  await db.execute(sql`select app_stripe_event_prune()`);
+  return queued;
 }

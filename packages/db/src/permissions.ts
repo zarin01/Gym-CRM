@@ -10,7 +10,10 @@ import type { Role } from "./schema/_shared.ts";
 export const permissions = {
   "gym.settings": ["owner"],
   "billing.view": ["owner", "admin", "front_desk"],
+  "billing.charge": ["owner", "admin", "front_desk"],
   "billing.refund": ["owner", "admin"],
+  "billing.manage": ["owner", "admin"],
+  "billing.connect": ["owner"],
   "revenue.view": ["owner", "admin"],
   "payroll.manage": ["owner", "admin"],
   "people.view": ["owner", "admin", "front_desk", "coach"],

@@ -36,7 +36,7 @@ export default async function PeoplePage({ searchParams }: { searchParams: Promi
         {views.map((v) => {
           const n = people.filter(v.filter).length;
           return (
-            <Link key={v.key} href={v.key === "all" ? "/dashboard/people" : `/dashboard/people?view=${v.key}`} className={`rounded-full border px-3 py-1 text-sm transition ${v.key === current.key ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white text-zinc-600 hover:border-zinc-400"}`}>
+            <Link key={v.key} href={v.key === "all" ? "/dashboard/people" : `/dashboard/people?view=${v.key}`} className={`rounded-md border px-3 py-1 text-sm transition ${v.key === current.key ? "border-zinc-900 bg-zinc-900 text-white" : "border-zinc-300 bg-white text-zinc-600 hover:border-zinc-400"}`}>
               {v.label} <span className="ml-1 opacity-60">{n}</span>
             </Link>
           );

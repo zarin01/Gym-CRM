@@ -1,0 +1,1 @@
+ALTER TABLE "tenant" ADD CONSTRAINT "tenant_settings_shape" CHECK (jsonb_typeof("tenant"."settings") = 'object' and pg_column_size("tenant"."settings") <= 32768);

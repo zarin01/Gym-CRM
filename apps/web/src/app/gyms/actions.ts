@@ -22,5 +22,5 @@ export async function createGymAction(_: FormState, data: FormData): Promise<For
     if (e instanceof GymError) return { error: messages[e.code] ?? "Couldn't create the gym." };
     throw e;
   }
-  redirect(`/g/${slug}`);
+  redirect(`/g/${slug}/setup`);
 }

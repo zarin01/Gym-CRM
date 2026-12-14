@@ -70,6 +70,8 @@ Previews branch from staging, not production, so real member data never ends up 
 | `FIELD_ENCRYPTION_KEYS` | `1:` + `openssl rand -base64 32` | the **staging** key (previews copy staging data) |
 | `CRON_SECRET` | `openssl rand -hex 32` (Vercel Cron sends it to `/api/jobs/run`) | a different value |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | from Cloudflare Turnstile (free) | Cloudflare's test keys, or leave empty |
+| `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` | *(leave empty until billing goes live; test keys only for now)* | Stripe **test** keys, see `docs/billing.md` |
+| `PAYMENTS_DEMO` | *(never)* | `1` to use demo payments on a preview without Stripe keys |
 
 Keep a copy of each `FIELD_ENCRYPTION_KEYS` value in your password manager. Losing it means losing every member's medical notes and emergency contacts, and backups can't help (they hold ciphertext). Rotating keys: see `docs/security.md`.
 
