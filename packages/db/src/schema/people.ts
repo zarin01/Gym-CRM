@@ -53,7 +53,6 @@ export const household = pgTable(
     tenantId: uuid("tenant_id").notNull().references(() => tenant.id),
     name: text("name").notNull(),
     billingOwnerPersonId: uuid("billing_owner_person_id").references(() => person.id),
-    stripeCustomerId: text("stripe_customer_id"),
     ...timestamps,
   },
   (t) => [index().on(t.tenantId), ...tenantPolicies("household", { select: or(hasRole(STAFF), sql.raw("id in (select unnest(app_my_household_ids()))")), insert: hasRole(OFFICE), update: hasRole(OFFICE), delete: hasRole(MANAGERS) })],

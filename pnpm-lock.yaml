@@ -42,6 +42,9 @@ importers:
       '@gym/email':
         specifier: workspace:*
         version: link:../../packages/email
+      '@gym/payments':
+        specifier: workspace:*
+        version: link:../../packages/payments
       better-auth:
         specifier: 1.7.29
         version: 1.7.29(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(kysely@0.29.9)(postgres@4.2.0))(next@16.5.0(@playwright/test@1.65.2)(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -85,6 +88,9 @@ importers:
 
   packages/db:
     dependencies:
+      '@gym/payments':
+        specifier: workspace:*
+        version: link:../payments
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(kysely@0.29.9)(postgres@4.2.0)
@@ -100,6 +106,12 @@ importers:
         version: 0.31.11
 
   packages/email:
+    devDependencies:
+      '@types/node':
+        specifier: 22.20.7
+        version: 22.20.7
+
+  packages/payments:
     devDependencies:
       '@types/node':
         specifier: 22.20.7

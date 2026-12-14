@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { signOut } from "@/app/(auth)/actions";
 import { Icon, type IconName } from "@/components/icon";
 import { Avatar, PageHeader } from "@/components/member/shell";
 import { Card, SectionTitle, Sheet, Toggle } from "@/components/member/ui";
-import type { MemberAccount } from "@gym/db";
+import type { MemberAccount, MemberBilling } from "@gym/db";
+import { memberCardSetupAction } from "./actions";
 import { money } from "@/components/member/format";
 import { profileTone } from "@/components/member/shell";
 import { useMember, useSelf } from "@/components/member/state";
@@ -33,28 +34,32 @@ function shopFor(type: string) {
   return mockShop.shop.map((s) => (s.name.startsWith("3 Lions") ? { ...s, name: "Boxing Gloves" } : s));
 }
 
-/** Next billing date: the start date's day of month, in the coming month if it's passed. */
-function nextCharge(startDate: string, now: Date): Date {
-  const day = Number(startDate.slice(8, 10));
-  const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), day));
-  if (d <= now) d.setUTCMonth(d.getUTCMonth() + 1);
-  return d;
-}
-
 const short = (d: Date) => new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "short", day: "numeric" }).format(d);
 
-export function AccountView({ account, now }: { account: MemberAccount; now: number }) {
+export function AccountView({
+  account,
+  billing,
+  cardsReady,
+  cardResult,
+  now: _now,
+}: {
+  account: MemberAccount;
+  billing: MemberBilling;
+  cardsReady: boolean;
+  cardResult: "saved" | "failed" | null;
+  now: number;
+}) {
   const { dark, toggleDark, gym, profiles } = useMember();
   const owner = useSelf();
   const [sheet, setSheet] = useState<SheetName>(null);
+  const [openReceipt, setOpenReceipt] = useState<string | null>(null);
   const [notify, setNotify] = useState(true);
   const close = () => setSheet(null);
   const mine = account.memberships.find((m) => m.personId === owner.id) ?? account.memberships[0];
   const family = account.memberships.filter((m) => m.status !== "cancelled");
-  const monthly = family.filter((m) => m.type === "recurring").reduce((sum, m) => sum + m.priceCents, 0);
-  const next = mine ? nextCharge(mine.startDate, new Date(now)) : null;
-  // Demo receipts until Stripe is wired up: last three monthly charges.
-  const receipts = next && monthly ? [1, 2, 3].map((i) => { const d = new Date(next); d.setUTCMonth(d.getUTCMonth() - i); return { date: d, amount: monthly }; }) : [];
+  const next = billing.nextBill;
+  const card = billing.card;
+  const cardLabel = card ? `${cap(card.brand)} •••• ${card.last4}` : null;
   const status = mine?.status ?? "none";
   const statusLabel: Record<string, [string, string]> = {
     active: ["Active", "bg-emerald-400/15 text-emerald-300"],
@@ -94,12 +99,24 @@ export function AccountView({ account, now }: { account: MemberAccount; now: num
           <div className="mt-8 flex items-end justify-between">
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-white/50">Next payment</p>
-              <p className="mt-0.5 font-semibold">{next && monthly ? `${money(monthly)} on ${short(next)}` : "Nothing due"}</p>
+              <p className="mt-0.5 font-semibold">{next ? `${money(next.amountCents)} on ${short(new Date(`${next.date}T12:00:00Z`))}` : "Nothing due"}</p>
             </div>
-            <p className="font-mono text-sm text-white/70">•••• 4242</p>
+            <p className="font-mono text-sm text-white/70">{card ? `•••• ${card.last4}` : "No card"}</p>
           </div>
         </div>
       </section>
+
+      {cardResult === "saved" && <p className="mt-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">Card saved. Anything you owed has been charged to it.</p>}
+      {cardResult === "failed" && <p className="mt-3 rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-700">Your card wasn&apos;t saved. Try again from Payment.</p>}
+      {billing.pastDueCents > 0 && (
+        <button type="button" onClick={() => setSheet("card")} className="mt-3 flex w-full items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-left text-sm text-red-800">
+          <Icon name="alert" className="h-5 w-5 shrink-0" />
+          <span className="flex-1">
+            <span className="block font-semibold">{money(billing.pastDueCents)} past due</span>
+            Your last payment didn&apos;t go through. Update your card and we&apos;ll charge it right away.
+          </span>
+        </button>
+      )}
 
       <div className="mt-3 grid grid-cols-3 gap-3">
         <QuickAction icon="card" label="Payment" onClick={() => setSheet("card")} />
@@ -162,30 +179,58 @@ export function AccountView({ account, now }: { account: MemberAccount; now: num
 
       <Sheet open={sheet === "card"} onClose={close} title="Payment method">
         <div className="flex items-center gap-4 rounded-lg bg-zinc-100 p-4 dark:bg-zinc-800">
-          <span className="flex h-10 w-14 items-center justify-center rounded-lg bg-zinc-900 text-xs font-semibold italic text-white">VISA</span>
+          <span className="flex h-10 w-14 items-center justify-center rounded-lg bg-zinc-900 text-xs font-semibold uppercase italic text-white">{card?.brand.slice(0, 4) ?? "—"}</span>
           <div className="flex-1">
-            <p className="font-semibold">Visa •••• 4242</p>
-            <p className="text-sm text-zinc-500">{profiles.length > 1 ? `Used for all ${profiles.length} members` : "Used for your membership"}</p>
+            <p className="font-semibold">{cardLabel ?? "No card on file"}</p>
+            <p className="text-sm text-zinc-500">
+              {card?.expMonth && card.expYear ? `Expires ${String(card.expMonth).padStart(2, "0")}/${String(card.expYear).slice(-2)} · ` : ""}
+              {profiles.length > 1 ? `Used for all ${profiles.length} members` : "Used for your membership"}
+            </p>
           </div>
         </div>
-        <button className="mt-4 w-full rounded-lg bg-zinc-900 py-3 font-semibold text-white dark:bg-white dark:text-zinc-900">Update card</button>
+        {cardsReady ? <UpdateCardButton hasCard={!!card} /> : <p className="mt-4 text-sm text-zinc-500">Card payments aren&apos;t set up at {gym.name} yet. Pay at the front desk.</p>}
         <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-zinc-500"><Icon name="lock" className="h-3.5 w-3.5" />Secured by Stripe. We never see your card number.</p>
       </Sheet>
 
       <HoldSheet open={sheet === "hold"} onClose={close} />
 
       <Sheet open={sheet === "invoices"} onClose={close} title="Receipts">
-        {receipts.length === 0 && <p className="text-sm text-zinc-500">No charges yet.</p>}
+        {billing.receipts.length === 0 && <p className="text-sm text-zinc-500">{billing.isPayer ? "No charges yet." : "Receipts go to the adult who pays for your family."}</p>}
         <ul className="divide-y divide-zinc-100 dark:divide-zinc-800">
-          {receipts.map((r) => (
-            <li key={r.date.toISOString()} className="flex items-center justify-between py-3.5">
-              <div>
-                <p className="font-semibold">{money(r.amount)}</p>
-                <p className="text-sm text-zinc-500">{short(r.date)}, {r.date.getUTCFullYear()}</p>
-              </div>
-              <span className="rounded-md bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">Paid</span>
-            </li>
-          ))}
+          {billing.receipts.map((r) => {
+            const d = new Date(`${r.date}T12:00:00Z`);
+            const expanded = openReceipt === r.id;
+            return (
+              <li key={r.id} className="py-3">
+                <button type="button" onClick={() => setOpenReceipt(expanded ? null : r.id)} aria-expanded={expanded} className="flex w-full items-center justify-between text-left">
+                  <div>
+                    <p className="font-semibold">{money(r.totalCents)}</p>
+                    <p className="text-sm text-zinc-500">
+                      {short(d)}, {d.getUTCFullYear()} · #{r.number}
+                      {r.paidWith ? ` · ${r.paidWith}` : ""}
+                    </p>
+                  </div>
+                  <ReceiptStatus r={r} />
+                </button>
+                {expanded && (
+                  <ul className="mt-2 space-y-1 rounded-lg bg-zinc-50 px-3 py-2 text-sm dark:bg-zinc-800">
+                    {r.lines.map((l, i) => (
+                      <li key={i} className="flex justify-between gap-3">
+                        <span className="text-zinc-600 dark:text-zinc-300">{l.description}</span>
+                        <span className="tabular-nums">{money(l.amountCents)}</span>
+                      </li>
+                    ))}
+                    {r.refundedCents > 0 && (
+                      <li className="flex justify-between gap-3 text-zinc-500">
+                        <span>Refunded</span>
+                        <span className="tabular-nums">−{money(r.refundedCents)}</span>
+                      </li>
+                    )}
+                  </ul>
+                )}
+              </li>
+            );
+          })}
         </ul>
       </Sheet>
 
@@ -195,6 +240,39 @@ export function AccountView({ account, now }: { account: MemberAccount; now: num
         <button className="mt-2 w-full rounded-lg py-3 font-semibold text-brand-600 dark:text-brand-500">Continue to cancel</button>
       </Sheet>
     </div>
+  );
+}
+
+const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function ReceiptStatus({ r }: { r: MemberBilling["receipts"][number] }) {
+  if (r.status === "paid" && r.refundedCents >= r.paidCents && r.refundedCents > 0) return <span className="rounded-md bg-zinc-100 px-2.5 py-1 text-xs font-semibold text-zinc-600 dark:bg-zinc-800 dark:text-zinc-300">Refunded</span>;
+  if (r.status === "paid") return <span className="rounded-md bg-emerald-500/10 px-2.5 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400">Paid</span>;
+  if (r.pastDue) return <span className="rounded-md bg-red-500/10 px-2.5 py-1 text-xs font-semibold text-red-700 dark:text-red-400">Past due</span>;
+  return <span className="rounded-md bg-amber-500/10 px-2.5 py-1 text-xs font-semibold text-amber-700 dark:text-amber-400">Due</span>;
+}
+
+function UpdateCardButton({ hasCard }: { hasCard: boolean }) {
+  const [pending, start] = useTransition();
+  const [err, setErr] = useState<string | null>(null);
+  return (
+    <>
+      <button
+        type="button"
+        disabled={pending}
+        onClick={() =>
+          start(async () => {
+            const r = await memberCardSetupAction();
+            if (r.ok) window.location.assign(r.url);
+            else setErr(r.error);
+          })
+        }
+        className="mt-4 w-full rounded-lg bg-zinc-900 py-3 font-semibold text-white disabled:opacity-60 dark:bg-white dark:text-zinc-900"
+      >
+        {pending ? "Opening…" : hasCard ? "Update card" : "Add a card"}
+      </button>
+      {err && <p className="mt-2 text-center text-sm text-red-700">{err}</p>}
+    </>
   );
 }
 

@@ -10,7 +10,7 @@ import { DeskView } from "./view";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export default async function DeskPage({ searchParams }: { searchParams: Promise<{ s?: string }> }) {
+export default async function DeskPage({ searchParams }: { searchParams: Promise<{ s?: string; card?: string }> }) {
   const ctx = await deskContext();
 
   if (ctx.state === "signed_out") {
@@ -69,6 +69,7 @@ export default async function DeskPage({ searchParams }: { searchParams: Promise
 
   return (
     <DeskView
+      initialNotice={sp.card === "saved" ? { tone: "ok", text: "Card saved. Anything owed is being charged now." } : sp.card === "failed" ? { tone: "err", text: "The card wasn't saved. Try again." } : null}
       gym={ctx.gym}
       gyms={ctx.gyms.map((g) => ({ slug: g.slug, name: g.name }))}
       email={ctx.email}

@@ -21,3 +21,4 @@ export * from "./kiosk.ts";
 export * from "./settings.ts";
 export * from "./setup.ts";
 export * from "./gym-settings.ts";
+export * from "./billing/index.ts";

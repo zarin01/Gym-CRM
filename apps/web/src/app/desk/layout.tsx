@@ -1,4 +1,4 @@
-import { CheckoutProvider } from "@/components/dash/checkout";
+import { CheckoutProvider } from "@/components/desk/checkout";
 
 export const metadata = { title: "Front desk" };
 

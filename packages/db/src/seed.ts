@@ -13,6 +13,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as s from "./schema/index.ts";
 import { gymPresets, linkDemoMember, seedGym, type PresetKey } from "./seed-data.ts";
+import { seedBilling } from "./billing/seed.ts";
 
 const url = process.env.DATABASE_OWNER_URL;
 if (!url) throw new Error("DATABASE_OWNER_URL is not set");
@@ -47,11 +48,14 @@ try {
     const [existing] = await client<{ id: string }[]>`select id from tenant where slug = ${slug}`;
     if (existing) {
       for (const userId of owners) await linkDemoMember(db, existing.id, userId);
-      console.log(`${slug} already exists: left as is${owners.length ? ", linked your login to its demo member" : ""}.`);
+      // Billing came later: add demo billing to gyms seeded before it (once).
+      const billing = await seedBilling(db, existing.id);
+      console.log(`${slug} already exists: left as is${owners.length ? ", linked your login to its demo member" : ""}${billing ? `, added demo billing (${billing.invoices} receipts)` : ""}.`);
       continue;
     }
     const r = await seedGym(db, preset, { slug, weeks: Number(process.env.SEED_WEEKS ?? 3), owners, members: owners });
-    console.log(`Seeded ${r.slug} (${preset.name}): ${r.people} people, ${r.sessions} sessions, ${r.bookings} bookings.`);
+    const billing = await seedBilling(db, r.tenantId);
+    console.log(`Seeded ${r.slug} (${preset.name}): ${r.people} people, ${r.sessions} sessions, ${r.bookings} bookings, ${billing?.invoices ?? 0} receipts.`);
   }
   if (!owners.length) console.log("Tip: SEED_OWNER_EMAILS=you@example.com gives your login the owner role and the demo member.");
 } catch (err) {

@@ -16,7 +16,6 @@ export const tenant = pgTable(
     slug: text("slug").notNull().unique(),
     timezone: text("timezone").notNull().default("America/Los_Angeles"),
     currency: text("currency").notNull().default("USD"),
-    stripeAccountId: text("stripe_account_id"),
     businessType: businessType("business_type").notNull().default("martial_arts"),
     /** Per-gym overrides on top of the business type: features, terms, announcement. */
     settings: jsonb("settings").$type<GymSettings>().notNull().default({}),

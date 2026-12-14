@@ -120,6 +120,20 @@
       "when": 1796877031706,
       "tag": "0016_tenant_settings_check",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797283466338,
+      "tag": "0017_billing",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797283494045,
+      "tag": "0018_billing_functions",
+      "breakpoints": true
     }
   ]
 }

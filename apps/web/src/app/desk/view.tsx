@@ -6,7 +6,7 @@ import type { DeskPerson, DeskRank, DeskRosterEntry, DeskSession } from "@gym/db
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useTransition } from "react";
-import { type Customer, useCheckout } from "@/components/dash/checkout";
+import { type Customer, useCheckout } from "@/components/desk/checkout";
 import { Icon } from "@/components/icon";
 import { PersonPhoto } from "@/components/person-photo";
 import { deskCheckInAction, deskSearchAction, deskSignOutAction, deskStartKioskAction, deskStopKioskAction, deskSwitchGymAction, deskUndoAction } from "./actions";
@@ -23,7 +23,9 @@ export function DeskView({
   roster,
   nowIso,
   kioskHere,
+  initialNotice,
 }: {
+  initialNotice: { tone: "ok" | "err"; text: string } | null;
   gym: Gym;
   gyms: { slug: string; name: string }[];
   email: string;
@@ -36,7 +38,7 @@ export function DeskView({
 }) {
   const router = useRouter();
   const selected = sessions.find((s) => s.id === selectedId) ?? null;
-  const [notice, setNotice] = useState<{ tone: "ok" | "err"; text: string } | null>(null);
+  const [notice, setNotice] = useState<{ tone: "ok" | "err"; text: string } | null>(initialNotice);
 
   // Keep the list fresh while the desk sits open (members check in from the app too).
   useEffect(() => {
@@ -418,7 +420,7 @@ function RosterRow({
         router.refresh();
       } else onNotice({ tone: "err", text: r.error });
     });
-  const customer: Customer = { id: p.id, name, detail: p.membership ?? stageLabel[p.stage], cardOnFile: p.membershipStatus === "active" };
+  const customer: Customer = { id: p.id, name, detail: p.membership ?? stageLabel[p.stage] };
 
   return (
     <tr className={`border-b border-zinc-100 ${p.checkedInAt ? "bg-emerald-50/60" : ""} ${pending ? "opacity-60" : ""}`}>

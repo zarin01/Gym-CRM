@@ -197,7 +197,9 @@ export default async function SettingsPage({ params, searchParams }: { params: P
       <section className="rounded-md border border-zinc-200 bg-white">
         <header className="flex items-baseline gap-3 border-b border-zinc-200 px-5 py-2.5">
           <h2 className="text-sm font-semibold">Membership plans</h2>
-          <p className="text-xs text-zinc-500">Editing plans comes with billing.</p>
+          <p className="text-xs text-zinc-500">
+            Prices and family pricing are on the <Link href={`/g/${slug}/billing`} className="underline">Billing</Link> page.
+          </p>
         </header>
         {plans.length === 0 ? (
           <p className="px-5 py-3 text-sm text-zinc-500">No plans.</p>
