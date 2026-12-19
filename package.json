@@ -18,8 +18,8 @@
     "e2e": "pnpm --filter @gym/web e2e"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.10",
-    "turbo": "2.11.13",
+    "@biomejs/biome": "2.6.11",
+    "turbo": "2.11.15",
     "typescript": "5.9.3"
   }
 }
